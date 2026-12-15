@@ -27,6 +27,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   bool _phoneMode = false;
   String? _error;
+  String? _errorDetail;
+  bool _suggestSignUp = false;
   String? _verificationId;
 
   @override
@@ -50,9 +52,64 @@ class _LoginScreenState extends State<LoginScreen> {
         await widget.auth.signIn(email: _email.text, password: _password.text);
       }
     } on FirebaseAuthException catch (error) {
-      setState(() => _error = '${error.code}: ${error.message ?? ''}'.trim());
+      if (!mounted) return;
+      setState(() {
+        _error = _arabicAuthError(error);
+        _errorDetail = '${error.code}: ${error.message ?? ''}'.trim();
+        _suggestSignUp = !_isSignUp &&
+            (error.code == 'invalid-credential' ||
+                error.code == 'user-not-found' ||
+                error.code == 'wrong-password');
+      });
     } catch (error) {
-      setState(() => _error = error.toString());
+      debugPrint('sign-in failed: $error');
+      if (!mounted) return;
+      setState(() {
+        _error = 'حصلت مشكلة غير متوقعة. جرب تاني.';
+        _errorDetail = error.toString();
+        _suggestSignUp = false;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final email = _email.text.trim();
+    if (email.isEmpty) {
+      setState(() {
+        _error = 'اكتب بريدك فوق الأول، وبعدها نبعتلك رابط إعادة تعيين كلمة المرور.';
+        _errorDetail = null;
+        _suggestSignUp = false;
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _errorDetail = null;
+      _suggestSignUp = false;
+    });
+    try {
+      await widget.auth.sendPasswordReset(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('بعتنا رابط إعادة تعيين كلمة المرور على بريدك.'),
+        ),
+      );
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = _arabicAuthError(error);
+        _errorDetail = '${error.code}: ${error.message ?? ''}'.trim();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'مقدرناش نبعت رابط إعادة التعيين. جرب تاني.';
+        _errorDetail = error.toString();
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -75,7 +132,8 @@ class _LoginScreenState extends State<LoginScreen> {
       onFailed: (message) {
         if (!mounted) return;
         setState(() {
-          _error = message;
+          _error = 'مقدرناش نبعت كود التحقق. جرب تاني، أو ادخل بالبريد.';
+          _errorDetail = message;
           _busy = false;
         });
       },
@@ -98,11 +156,48 @@ class _LoginScreenState extends State<LoginScreen> {
         smsCode: _code.text,
       );
     } on FirebaseAuthException catch (error) {
-      setState(() => _error = '${error.code}: ${error.message ?? ''}'.trim());
+      if (!mounted) return;
+      setState(() {
+        _error = _arabicAuthError(error);
+        _errorDetail = '${error.code}: ${error.message ?? ''}'.trim();
+      });
     } catch (error) {
-      setState(() => _error = error.toString());
+      debugPrint('phone sign-in failed: $error');
+      if (!mounted) return;
+      setState(() {
+        _error = 'مش قادر أكمل التحقق بالهاتف. جرب بالبريد.';
+        _errorDetail = error.toString();
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// رسالة عربية واضحة لكل حالة خطأ من Firebase، بدون أكواد إنجليزي على الشاشة.
+  String _arabicAuthError(FirebaseAuthException error) {
+    switch (error.code) {
+      case 'invalid-credential':
+      case 'user-not-found':
+      case 'wrong-password':
+        return 'البريد أو كلمة المرور غير صحيحة. لو ماعندكش حساب، اضغط "ليس لدي حساب، أسجل الآن" تحت.';
+      case 'email-already-in-use':
+        return 'البريد ده مسجل بالفعل. سجل الدخول بدل إنشاء حساب جديد.';
+      case 'weak-password':
+        return 'كلمة المرور ضعيفة. استخدم 6 حروف أو أرقام على الأقل.';
+      case 'invalid-email':
+        return 'صيغة البريد الإلكتروني غير صحيحة.';
+      case 'too-many-requests':
+        return 'محاولات كتير في وقت قصير. استنى شوية وجرب تاني.';
+      case 'network-request-failed':
+        return 'مفيش اتصال بالإنترنت. اتأكد من الشبكة وجرب تاني.';
+      case 'operation-not-allowed':
+        return 'الدخول بالبريد مش مفعّل حاليا. جرب برقم الهاتف.';
+      case 'invalid-verification-code':
+        return 'كود التحقق غير صحيح.';
+      case 'missing-password':
+        return 'اكتب كلمة المرور.';
+      default:
+        return 'حصلت مشكلة في تسجيل الدخول. جرب تاني بعد شوية.';
     }
   }
 
@@ -153,11 +248,54 @@ class _LoginScreenState extends State<LoginScreen> {
                             borderRadius:
                                 BorderRadius.circular(AppSpacing.radiusButton),
                           ),
-                          child: Text(
-                            _error!,
-                            style: AppType.caption.copyWith(
-                              color: AppColors.danger,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _error!,
+                                style: AppType.body.copyWith(
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                              if (_suggestSignUp) ...[
+                                const SizedBox(height: AppSpacing.xs),
+                                TextButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => setState(() {
+                                            _isSignUp = true;
+                                            _error = null;
+                                            _errorDetail = null;
+                                            _suggestSignUp = false;
+                                          }),
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(0, 32),
+                                  ),
+                                  child: const Text('اعمل حساب جديد بنفس البريد'),
+                                ),
+                              ],
+                              if (_errorDetail != null)
+                                ExpansionTile(
+                                  tilePadding: EdgeInsets.zero,
+                                  childrenPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    'تفاصيل تقنية',
+                                    style: AppType.caption.copyWith(
+                                      color: AppColors.inkMuted,
+                                    ),
+                                  ),
+                                  children: [
+                                    Text(
+                                      _errorDetail!,
+                                      textDirection: TextDirection.ltr,
+                                      style: AppType.caption.copyWith(
+                                        color: AppColors.inkMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
                           ),
                         ),
                       ],
@@ -195,10 +333,17 @@ class _LoginScreenState extends State<LoginScreen> {
                               : () => setState(() {
                                     _isSignUp = !_isSignUp;
                                     _error = null;
+                                    _errorDetail = null;
+                                    _suggestSignUp = false;
                                   }),
                           child: Text(_isSignUp
                               ? 'لدي حساب بالفعل'
                               : 'ليس لدي حساب، أسجل الآن'),
+                        ),
+                      if (!_phoneMode && !_isSignUp)
+                        TextButton(
+                          onPressed: _busy ? null : _resetPassword,
+                          child: const Text('نسيت كلمة المرور'),
                         ),
                       TextButton(
                         onPressed: _busy
