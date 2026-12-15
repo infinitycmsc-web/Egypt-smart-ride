@@ -1,0 +1,279 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../core/firebase_config.dart';
+import '../models/place.dart';
+import '../models/ride_status.dart';
+import 'firestore_ride_repository.dart';
+
+/// رحلة كما هي في Firestore، للقراءة الحية على الجهازين.
+class LiveRide {
+  const LiveRide({
+    required this.id,
+    required this.riderId,
+    required this.driverId,
+    required this.pickup,
+    required this.dropoff,
+    required this.status,
+    required this.fareEgp,
+    required this.distanceKm,
+    required this.durationMinutes,
+    this.driverName,
+    this.vehicleModel,
+    this.plate,
+    this.createdAt,
+  });
+
+  final String id;
+  final String riderId;
+  final String? driverId;
+  final Place pickup;
+  final Place dropoff;
+  final RideStatus status;
+  final num fareEgp;
+  final double distanceKm;
+  final int durationMinutes;
+  final String? driverName;
+  final String? vehicleModel;
+  final String? plate;
+  final DateTime? createdAt;
+
+  bool get isActive => !status.isTerminal;
+
+  factory LiveRide.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? const <String, dynamic>{};
+    return LiveRide(
+      id: doc.id,
+      riderId: (data['riderId'] as String?) ?? '',
+      driverId: data['driverId'] as String?,
+      pickup: placeFromMap(data['pickup']),
+      dropoff: placeFromMap(data['dropoff']),
+      status: rideStatusFromName(data['status']),
+      fareEgp: (data['fareEgp'] as num?) ?? 0,
+      distanceKm: ((data['distanceKm'] as num?) ?? 0).toDouble(),
+      durationMinutes: ((data['durationMinutes'] as num?) ?? 0).toInt(),
+      driverName: data['driverName'] as String?,
+      vehicleModel: data['vehicleModel'] as String?,
+      plate: data['plate'] as String?,
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+    );
+  }
+}
+
+/// كل عمليات الرحلات الحية: طلب، عرض سعر من السائق، قبول، ثم خطوات الرحلة.
+/// كل انتقال في الحالة يكتب من نفّذه ووقته داخل statusHistory.
+class FirestoreRideService {
+  FirestoreRideService({FirebaseFirestore? firestore, FirebaseAuth? auth})
+      : _db = firestore ?? FirebaseFirestore.instance,
+        _auth = auth ?? FirebaseAuth.instance;
+
+  final FirebaseFirestore _db;
+  final FirebaseAuth _auth;
+
+  String? get uid => _auth.currentUser?.uid;
+
+  CollectionReference<Map<String, dynamic>> get _rides =>
+      _db.collection(FirebaseConfig.ridesCollection);
+
+  /// طلبات مفتوحة يراها السائق.
+  Stream<List<LiveRide>> watchOpenRides() {
+    // استعلام على حقل واحد حتى لا نحتاج فهرسا مركبا، والترتيب في الكود.
+    return _rides
+        .where('status', whereIn: [
+          RideStatus.searching.name,
+          RideStatus.offered.name,
+        ])
+        .limit(30)
+        .snapshots()
+        .map((snapshot) {
+      final rides = snapshot.docs.map(LiveRide.fromDoc).toList()
+        ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+            .compareTo(a.createdAt ?? DateTime(2000)));
+      return rides;
+    });
+  }
+
+  /// الرحلة النشطة الحالية للراكب أو للسائق.
+  Stream<LiveRide?> watchActiveRide({required bool asDriver}) {
+    final id = uid;
+    if (id == null) return Stream.value(null);
+    return _rides
+        .where(asDriver ? 'driverId' : 'riderId', isEqualTo: id)
+        .limit(10)
+        .snapshots()
+        .map((snapshot) {
+      final active = snapshot.docs
+          .map(LiveRide.fromDoc)
+          .where((ride) => ride.isActive)
+          .toList()
+        ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+            .compareTo(a.createdAt ?? DateTime(2000)));
+      return active.isEmpty ? null : active.first;
+    });
+  }
+
+  Stream<LiveRide?> watchRide(String rideId) => _rides
+      .doc(rideId)
+      .snapshots()
+      .map((doc) => doc.exists ? LiveRide.fromDoc(doc) : null);
+
+  /// عرض سعر من السائق على طلب مفتوح.
+  Future<void> sendOffer({required String rideId, required num fareEgp}) async {
+    final id = uid;
+    if (id == null) throw StateError('يلزم تسجيل الدخول');
+    final batch = _db.batch();
+    final rideRef = _rides.doc(rideId);
+    batch.set(
+      rideRef.collection(FirebaseConfig.offersSubcollection).doc(id),
+      {
+        'driverId': id,
+        'fareEgp': fareEgp,
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+    );
+    batch.update(rideRef, {
+      'status': RideStatus.offered.name,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'statusHistory': FieldValue.arrayUnion([
+        {
+          'status': RideStatus.offered.name,
+          'actor': id,
+          'at': DateTime.now().toIso8601String(),
+        }
+      ]),
+    });
+    await batch.commit();
+  }
+
+  /// قبول الرحلة من السائق مع بياناته الظاهرة للراكب.
+  Future<void> acceptRide({
+    required String rideId,
+    required String driverName,
+    required String vehicleModel,
+    required String plate,
+  }) async {
+    final id = uid;
+    if (id == null) throw StateError('يلزم تسجيل الدخول');
+    await _transition(
+      rideId: rideId,
+      next: RideStatus.assigned,
+      actor: id,
+      extra: {
+        'driverId': id,
+        'driverName': driverName,
+        'vehicleModel': vehicleModel,
+        'plate': plate,
+      },
+      guard: (current) =>
+          current == RideStatus.searching || current == RideStatus.offered,
+    );
+  }
+
+  /// أي انتقال آخر (بدء التحرك، الوصول، بدء الرحلة، الإنهاء، الإلغاء).
+  Future<void> moveTo({
+    required String rideId,
+    required RideStatus next,
+    String? actor,
+  }) =>
+      _transition(
+        rideId: rideId,
+        next: next,
+        actor: actor ?? uid ?? '',
+        extra: const {},
+        guard: (current) => current.canMoveTo(next),
+      );
+
+  Future<void> _transition({
+    required String rideId,
+    required RideStatus next,
+    required String actor,
+    required Map<String, dynamic> extra,
+    required bool Function(RideStatus current) guard,
+  }) async {
+    final rideRef = _rides.doc(rideId);
+    await _db.runTransaction((transaction) async {
+      final snapshot = await transaction.get(rideRef);
+      final current = rideStatusFromName(snapshot.data()?['status']);
+      if (!guard(current)) {
+        throw StateError('انتقال غير مسموح: ${current.name} إلى ${next.name}');
+      }
+      transaction.update(rideRef, {
+        ...extra,
+        'status': next.name,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'statusHistory': FieldValue.arrayUnion([
+          {
+            'status': next.name,
+            'actor': actor,
+            'at': DateTime.now().toIso8601String(),
+          }
+        ]),
+      });
+    });
+  }
+
+  /// تسجيل المستخدم بدوره بعد أول دخول.
+  Future<void> ensureUserProfile({
+    required String role,
+    String? name,
+    String? phone,
+  }) async {
+    final id = uid;
+    if (id == null) return;
+    final userRef = _db.collection(FirebaseConfig.usersCollection).doc(id);
+    final snapshot = await userRef.get();
+    if (!snapshot.exists) {
+      await userRef.set({
+        'role': role,
+        'name': name ?? '',
+        'phone': phone ?? _auth.currentUser?.phoneNumber ?? '',
+        'email': _auth.currentUser?.email ?? '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  /// السائق يرفع مستنداته، وتظل حالته pending حتى موافقة الإدارة.
+  Future<void> submitDriverDocuments({
+    required String name,
+    required String vehicleModel,
+    required String plate,
+    required String licenseNumber,
+    required String nationalId,
+  }) async {
+    final id = uid;
+    if (id == null) throw StateError('يلزم تسجيل الدخول');
+    await _db.collection(FirebaseConfig.driversCollection).doc(id).set({
+      'name': name,
+      'vehicleModel': vehicleModel,
+      'plate': plate,
+      'licenseNumber': licenseNumber,
+      'nationalId': nationalId,
+      'status': 'pending',
+      'isOnline': false,
+      'rating': 5,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  Stream<String?> watchDriverStatus() {
+    final id = uid;
+    if (id == null) return Stream.value(null);
+    return _db
+        .collection(FirebaseConfig.driversCollection)
+        .doc(id)
+        .snapshots()
+        .map((doc) => doc.data()?['status'] as String?);
+  }
+
+  Future<void> setDriverOnline(bool online) async {
+    final id = uid;
+    if (id == null) return;
+    await _db
+        .collection(FirebaseConfig.driversCollection)
+        .doc(id)
+        .set({'isOnline': online, 'updatedAt': FieldValue.serverTimestamp()},
+            SetOptions(merge: true));
+  }
+}

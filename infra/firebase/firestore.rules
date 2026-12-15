@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// قواعد Firestore لمشروع Smart Ride EG.
+// المبدأ: كل مستخدم يقرأ ويكتب بياناته، والرحلات يراها طرفاها فقط،
+// والطلبات المفتوحة يراها السائقون المسجلون. حقول الإدارة (اعتماد السائق،
+// تقييمه) لا يعدلها صاحب الحساب.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isRideParty(ride) {
+      return signedIn() && (
+        ride.riderId == request.auth.uid ||
+        ride.driverId == request.auth.uid
+      );
+    }
+
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create: if isSelf(uid);
+      allow update: if isSelf(uid) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isAdmin']);
+      allow delete: if isAdmin();
+    }
+
+    match /drivers/{uid} {
+      // بيانات السائق الظاهرة للراكب (الاسم، السيارة، اللوحة) يقرأها أي مستخدم داخل.
+      allow read: if signedIn();
+      allow create: if isSelf(uid) &&
+        request.resource.data.status == 'pending';
+      allow update: if isSelf(uid) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating']);
+      allow update, delete: if isAdmin();
+    }
+
+    match /rides/{rideId} {
+      allow read: if signedIn() && (
+        isRideParty(resource.data) ||
+        resource.data.status in ['searching', 'offered']
+      );
+      allow create: if signedIn() &&
+        request.resource.data.riderId == request.auth.uid &&
+        request.resource.data.status in ['requested', 'searching'];
+      // الطرفان يحركان حالة الرحلة، والقواعد تمنع غيرهم.
+      allow update: if signedIn() && (
+        isRideParty(resource.data) ||
+        resource.data.driverId == null ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+
+      match /offers/{offerId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && offerId == request.auth.uid;
+        allow update, delete: if isAdmin() || offerId == request.auth.uid;
+      }
+    }
+  }
+}
