@@ -1,5 +1,5 @@
-archive=source_20261215_firebase.zip
-Archive:  source_20261215_firebase.zip
+archive=source_20261215_firebase2.zip
+Archive:  source_20261215_firebase2.zip
    creating: /tmp/unpacked/infra/
   inflating: /tmp/unpacked/infra/docker-compose.yml  
    creating: /tmp/unpacked/infra/firebase/
@@ -242,15 +242,15 @@ unzip exit=0
 cp: cannot stat '/tmp/unpacked/egypt-smart-ride/.': No such file or directory
 cp exit=1
 == after
-total 44
-drwxr-xr-x 8 runner runner 4096 Dec 15 22:44 .
-drwxr-xr-x 3 runner runner 4096 Dec 15 22:43 ..
-drwxr-xr-x 7 runner runner 4096 Dec 15 22:44 .git
-drwxr-xr-x 3 runner runner 4096 Dec 15 22:44 .github
--rw-r--r-- 1 runner runner  537 Dec 15 22:44 .gitignore
--rw-r--r-- 1 runner runner 3788 Dec 15 22:44 README.md
--rw-r--r-- 1 runner runner  755 Dec 15 22:44 SYNC_LOG.txt
-drwxr-xr-x 4 runner runner 4096 Dec 15 22:44 apps
-drwxr-xr-x 2 runner runner 4096 Dec 15 22:44 docs
-drwxr-xr-x 3 runner runner 4096 Dec 15 22:44 infra
-drwxr-xr-x 3 runner runner 4096 Dec 15 22:44 services
+total 60
+drwxr-xr-x 8 runner runner  4096 Dec 15 22:48 .
+drwxr-xr-x 3 runner runner  4096 Dec 15 22:48 ..
+drwxr-xr-x 7 runner runner  4096 Dec 15 22:48 .git
+drwxr-xr-x 3 runner runner  4096 Dec 15 22:48 .github
+-rw-r--r-- 1 runner runner   537 Dec 15 22:48 .gitignore
+-rw-r--r-- 1 runner runner  3788 Dec 15 22:48 README.md
+-rw-r--r-- 1 runner runner 17822 Dec 15 22:48 SYNC_LOG.txt
+drwxr-xr-x 4 runner runner  4096 Dec 15 22:48 apps
+drwxr-xr-x 2 runner runner  4096 Dec 15 22:48 docs
+drwxr-xr-x 3 runner runner  4096 Dec 15 22:48 infra
+drwxr-xr-x 3 runner runner  4096 Dec 15 22:48 services
