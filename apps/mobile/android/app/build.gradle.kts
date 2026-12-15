@@ -48,6 +48,13 @@ android {
         }
     }
 
+    // lintVital في إضافة google_maps_flutter ينهار مع نسخة AGP الحالية
+    // (NoSuchMethodError داخل JavaDocParser)، فنوقفه لبناء الإصدار.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

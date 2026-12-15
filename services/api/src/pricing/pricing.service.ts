@@ -1,11 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
-import {
-  FareBreakdown,
-  ILLUSTRATIVE_TARIFF,
-  Tariff,
-  quoteFixedPrice,
-} from './tariff';
+import { FareBreakdown, Tariff, quoteFixedPrice } from './tariff';
+import { TARIFF_REPOSITORY, TariffRepository } from './tariff.repository';
 
 export interface QuoteInput {
   distanceKm: number;
@@ -20,9 +16,12 @@ export interface RideQuote extends FareBreakdown {
 
 @Injectable()
 export class PricingService {
-  private readonly tariff: Tariff = ILLUSTRATIVE_TARIFF;
+  constructor(
+    @Inject(TARIFF_REPOSITORY)
+    private readonly tariffs: TariffRepository,
+  ) {}
 
-  quote(input: QuoteInput, tariff: Tariff = this.tariff): RideQuote {
+  async quote(input: QuoteInput, tariffOverride?: Tariff): Promise<RideQuote> {
     const { distanceKm, durationMinutes } = input;
 
     if (!Number.isFinite(distanceKm) || distanceKm < 0) {
@@ -34,6 +33,7 @@ export class PricingService {
       );
     }
 
+    const tariff = tariffOverride ?? (await this.tariffs.getActive());
     const breakdown = quoteFixedPrice(tariff, distanceKm, durationMinutes);
     return { ...breakdown, distanceKm, durationMinutes, tariff };
   }
