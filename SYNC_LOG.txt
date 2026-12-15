@@ -1,0 +1,17 @@
+archive=
+unzip:  cannot find or open , .zip or .ZIP.
+unzip exit=9
+cp: cannot stat '/tmp/unpacked/egypt-smart-ride/.': No such file or directory
+cp exit=1
+== after
+total 40
+drwxr-xr-x 8 runner runner 4096 Dec 15 15:46 .
+drwxr-xr-x 3 runner runner 4096 Dec 15 15:46 ..
+drwxr-xr-x 7 runner runner 4096 Dec 15 15:46 .git
+drwxr-xr-x 3 runner runner 4096 Dec 15 15:46 .github
+-rw-r--r-- 1 runner runner  502 Dec 15 15:46 .gitignore
+-rw-r--r-- 1 runner runner 3788 Dec 15 15:46 README.md
+drwxr-xr-x 4 runner runner 4096 Dec 15 15:46 apps
+drwxr-xr-x 2 runner runner 4096 Dec 15 15:46 docs
+drwxr-xr-x 2 runner runner 4096 Dec 15 15:46 infra
+drwxr-xr-x 3 runner runner 4096 Dec 15 15:46 services
