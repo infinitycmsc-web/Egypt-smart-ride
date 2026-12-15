@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/money.dart';
 import '../../data/current_location.dart';
+import '../../data/firebase_bootstrap.dart';
 import '../../data/repositories.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/place.dart';
@@ -12,6 +13,7 @@ import '../shared/placeholder_map.dart';
 import '../shared/provider_map.dart';
 import 'destination_picker_screen.dart';
 import 'negotiation_sheet.dart';
+import 'rider_live_tracking_screen.dart';
 import 'rider_tracking_screen.dart';
 
 /// شاشة طلب الرحلة: نقطة الانطلاق، ثم الوجهة من الخريطة، ثم عرض السعر.
@@ -95,7 +97,11 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
     }
     setState(() => _submitting = false);
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => RiderTrackingScreen(ride: ride)),
+      MaterialPageRoute<void>(
+        builder: (_) => FirebaseBootstrap.ready
+            ? RiderLiveTrackingScreen(rideId: ride.id)
+            : RiderTrackingScreen(ride: ride),
+      ),
     );
   }
 

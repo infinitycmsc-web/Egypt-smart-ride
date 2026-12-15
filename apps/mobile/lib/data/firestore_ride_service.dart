@@ -267,6 +267,26 @@ class FirestoreRideService {
         .map((doc) => doc.data()?['status'] as String?);
   }
 
+
+  /// بيانات السائق المسجلة (الاسم، السيارة، اللوحة، الحالة).
+  Stream<Map<String, dynamic>?> watchDriverProfile() {
+    final id = uid;
+    if (id == null) return Stream.value(null);
+    return _db
+        .collection(FirebaseConfig.driversCollection)
+        .doc(id)
+        .snapshots()
+        .map((doc) => doc.data());
+  }
+
+  Future<Map<String, dynamic>?> driverProfile() async {
+    final id = uid;
+    if (id == null) return null;
+    final doc =
+        await _db.collection(FirebaseConfig.driversCollection).doc(id).get();
+    return doc.data();
+  }
+
   Future<void> setDriverOnline(bool online) async {
     final id = uid;
     if (id == null) return;

@@ -1,5 +1,5 @@
-archive=source_firebase3.zip
-Archive:  source_firebase3.zip
+archive=source_wire.zip
+Archive:  source_wire.zip
    creating: /tmp/unpacked/egypt-smart-ride/
    creating: /tmp/unpacked/egypt-smart-ride/infra/
   inflating: /tmp/unpacked/egypt-smart-ride/infra/docker-compose.yml  
@@ -82,11 +82,13 @@ Archive:  source_firebase3.zip
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/driver/driver_shell.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/driver/driver_ride_screen.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/driver/driver_earnings_screen.dart  
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/driver/driver_live_ride_screen.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/driver/driver_documents_screen.dart  
    creating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/rider/
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/rider/destination_picker_screen.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/rider/rider_home_screen.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/rider/negotiation_sheet.dart  
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/rider/rider_live_tracking_screen.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/rider/rider_history_screen.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/rider/rider_request_screen.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/rider/rider_shell.dart  
@@ -243,10 +245,10 @@ unzip exit=0
 cp exit=0
 == after
 total 68
-drwxr-xr-x 8 runner runner  4096 Dec 15 22:59 .
-drwxr-xr-x 3 runner runner  4096 Dec 15 22:59 ..
-drwxr-xr-x 7 runner runner  4096 Dec 15 22:59 .git
-drwxr-xr-x 3 runner runner  4096 Dec 15 22:59 .github
+drwxr-xr-x 8 runner runner  4096 Dec 15 23:23 .
+drwxr-xr-x 3 runner runner  4096 Dec 15 23:23 ..
+drwxr-xr-x 7 runner runner  4096 Dec 15 23:23 .git
+drwxr-xr-x 3 runner runner  4096 Dec 15 23:23 .github
 -rw-r--r-- 1 runner runner   537 Dec 15 22:39 .gitignore
 -rw-r--r-- 1 runner runner  3788 Dec 15 22:39 README.md
 -rw-r--r-- 1 runner runner 25780 Dec 15 22:39 SYNC_LOG.txt
