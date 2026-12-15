@@ -760,6 +760,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not calculate the route. Try again.'**
   String get routingFailed;
+
+  /// No description provided for @recentPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get recentPlaces;
+
+  /// No description provided for @noRecentPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent places yet'**
+  String get noRecentPlaces;
+
+  /// No description provided for @moveMapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the map to choose a spot'**
+  String get moveMapHint;
+
+  /// No description provided for @useThisAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm this location'**
+  String get useThisAddress;
+
+  /// No description provided for @searchPlaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a place or street name'**
+  String get searchPlaceHint;
 }
 
 class _AppLocalizationsDelegate

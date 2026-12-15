@@ -363,4 +363,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routingFailed => 'تعذر حساب المسار. حاول مرة أخرى.';
+
+  @override
+  String get recentPlaces => 'الأماكن الأخيرة';
+
+  @override
+  String get noRecentPlaces => 'لا توجد أماكن أخيرة بعد';
+
+  @override
+  String get moveMapHint => 'حرّك الخريطة لاختيار الموقع';
+
+  @override
+  String get useThisAddress => 'تأكيد الموقع';
+
+  @override
+  String get searchPlaceHint => 'اكتب اسم المكان أو الشارع';
 }

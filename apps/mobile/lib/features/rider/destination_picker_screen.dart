@@ -1,28 +1,30 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/map_config.dart';
 import '../../data/map_service.dart';
 import '../../data/map_service_factory.dart';
+import '../../data/place_store.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/place.dart';
 import '../../models/route_info.dart';
 import '../shared/provider_map.dart';
 
-/// اختيار الوجهة على خريطة حقيقية: بحث عن مكان أو ضغطة على الخريطة،
-/// ثم رسم المسار وحساب المسافة والزمن.
-///
-/// الخريطة نفسها تأتي من [ProviderMap]، وخدمات البحث والمسار من
-/// [MapService]، فيعمل نفس الشاشة مع Mapbox أو Google.
+/// اختيار الوجهة على طريقة تطبيقات النقل: لوحة سفلية للبحث والأماكن
+/// الأخيرة، ودبوس في منتصف الخريطة يُحرَّك لاختيار أي نقطة.
 class DestinationPickerScreen extends StatefulWidget {
   const DestinationPickerScreen({
     super.key,
     required this.pickup,
     this.service,
+    this.store,
   });
 
   final Place pickup;
   final MapService? service;
+  final PlaceStore? store;
 
   @override
   State<DestinationPickerScreen> createState() =>
@@ -31,43 +33,88 @@ class DestinationPickerScreen extends StatefulWidget {
 
 class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
   late final MapService _service = widget.service ?? buildMapService();
+  late final PlaceStore _store = widget.store ?? PlaceStore();
   final ProviderMapController _mapController = ProviderMapController();
   final TextEditingController _searchController = TextEditingController();
 
-  LatLng? _destination;
-  String? _destinationLabel;
+  Timer? _debounce;
+
+  Place? _selected;
   RouteInfo? _route;
-  List<PlaceSuggestion> _results = const <PlaceSuggestion>[];
+  List<PlaceSuggestion> _suggestions = const <PlaceSuggestion>[];
+  List<Place> _recent = const <Place>[];
+  Place? _home;
+  Place? _work;
+
+  LatLng? _pinPoint;
+  String? _pinAddress;
+  bool _pinMode = false;
+
   bool _searching = false;
   bool _routing = false;
   bool _failed = false;
 
+  /// عند اختيار المكان لأول مرة من شريحة المنزل أو العمل.
+  String? _savingAs;
+
   LatLng get _pickupPoint => LatLng(widget.pickup.lat, widget.pickup.lng);
 
   @override
+  void initState() {
+    super.initState();
+    _loadStoredPlaces();
+  }
+
+  @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _search(String query) async {
-    if (query.trim().length < 3) {
+  Future<void> _loadStoredPlaces() async {
+    final recent = await _store.recent();
+    final home = await _store.savedHome();
+    final work = await _store.savedWork();
+    if (!mounted) {
       return;
     }
+    setState(() {
+      _recent = recent;
+      _home = home;
+      _work = work;
+    });
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    if (value.trim().length < 3) {
+      setState(() {
+        _suggestions = const <PlaceSuggestion>[];
+        _searching = false;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      _search(value.trim());
+    });
+  }
+
+  Future<void> _search(String query) async {
     setState(() {
       _searching = true;
       _failed = false;
     });
     try {
       final results = await _service.searchPlaces(
-        query.trim(),
+        query,
         near: _pickupPoint,
       );
       if (!mounted) {
         return;
       }
       setState(() {
-        _results = results;
+        _suggestions = results;
         _searching = false;
       });
     } catch (_) {
@@ -76,38 +123,30 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
       }
       setState(() {
         _searching = false;
-        _results = const <PlaceSuggestion>[];
+        _suggestions = const <PlaceSuggestion>[];
         _failed = true;
       });
     }
   }
 
-  Future<void> _select(LatLng point, String? label) async {
-    final l10n = AppLocalizations.of(context);
+  Future<void> _choosePlace(Place place) async {
     setState(() {
-      _destination = point;
-      _destinationLabel = label ?? l10n.destination;
-      _results = const <PlaceSuggestion>[];
+      _selected = place;
+      _suggestions = const <PlaceSuggestion>[];
+      _pinMode = false;
+      _pinPoint = null;
+      _pinAddress = null;
       _routing = true;
       _failed = false;
       _route = null;
     });
-    _mapController.move(point, 14);
-
-    if (label == null) {
-      // ضغطة على الخريطة: نطلب عنوانا مقروءا للنقطة المختارة.
-      try {
-        final address = await _service.reverseGeocode(point);
-        if (mounted && address != null && address.isNotEmpty) {
-          setState(() => _destinationLabel = address);
-        }
-      } catch (_) {
-        // الاسم الافتراضي يكفي؛ المسار هو المهم.
-      }
-    }
-
+    _searchController.text = place.label;
+    _mapController.move(LatLng(place.lat, place.lng), 15);
     try {
-      final route = await _service.route(_pickupPoint, point);
+      final route = await _service.route(
+        _pickupPoint,
+        LatLng(place.lat, place.lng),
+      );
       if (!mounted) {
         return;
       }
@@ -126,21 +165,92 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
     }
   }
 
-  void _confirm() {
-    final destination = _destination;
+  Future<void> _onCameraIdle(LatLng center) async {
+    if (!_pinMode) {
+      return;
+    }
+    setState(() {
+      _pinPoint = center;
+      _pinAddress = null;
+      _route = null;
+      _routing = true;
+      _failed = false;
+    });
+    try {
+      final address = await _service.reverseGeocode(center);
+      final route = await _service.route(_pickupPoint, center);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _pinAddress = address;
+        _route = route;
+        _routing = false;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _routing = false;
+        _failed = true;
+      });
+    }
+  }
+
+  void _startPinMode({String? savingAs}) {
+    setState(() {
+      _pinMode = true;
+      _selected = null;
+      _route = null;
+      _suggestions = const <PlaceSuggestion>[];
+      _savingAs = savingAs;
+      _pinPoint = null;
+      _pinAddress = null;
+    });
+    _searchController.clear();
+  }
+
+  void _clearSelection() {
+    setState(() {
+      _selected = null;
+      _route = null;
+      _pinMode = false;
+      _pinPoint = null;
+      _pinAddress = null;
+      _savingAs = null;
+    });
+    _searchController.clear();
+  }
+
+  Future<void> _confirm() async {
     final route = _route;
-    if (destination == null || route == null) {
+    if (route == null) {
+      return;
+    }
+    final label = _selected?.label ?? _pinAddress ?? 'الوجهة';
+    final point = _selected != null
+        ? LatLng(_selected!.lat, _selected!.lng)
+        : _pinPoint;
+    if (point == null) {
+      return;
+    }
+    final place = Place(
+      label: label,
+      lat: point.latitude,
+      lng: point.longitude,
+    );
+    await _store.remember(place);
+    if (_savingAs == 'home') {
+      await _store.saveHome(place);
+    } else if (_savingAs == 'work') {
+      await _store.saveWork(place);
+    }
+    if (!mounted) {
       return;
     }
     Navigator.of(context).pop(
-      DestinationSelection(
-        destination: Place(
-          label: _destinationLabel ?? 'الوجهة',
-          lat: destination.latitude,
-          lng: destination.longitude,
-        ),
-        route: route,
-      ),
+      DestinationSelection(destination: place, route: route),
     );
   }
 
@@ -161,153 +271,336 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
       );
     }
 
-    final destination = _destination;
-    final route = _route;
+    final showPin = _pinMode && _selected == null;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.pickOnMap)),
       body: Stack(
         children: [
           ProviderMap(
             controller: _mapController,
             center: _pickupPoint,
-            zoom: 12.5,
-            onTap: (point) => _select(point, null),
-            route: route,
+            zoom: 13,
+            onCameraIdle: _onCameraIdle,
+            route: _route,
+            centerPin: showPin
+                ? Icon(
+                    Icons.place,
+                    size: 44,
+                    color: theme.colorScheme.error,
+                    shadows: const [
+                      Shadow(color: Colors.black26, blurRadius: 6),
+                    ],
+                  )
+                : null,
             pins: [
-              MapPin(
-                point: _pickupPoint,
-                icon: Icons.my_location,
-                color: theme.colorScheme.primary,
-                googleHue: BitmapHue.pickup,
-              ),
-              if (destination != null)
+              if (!showPin)
                 MapPin(
-                  point: destination,
+                  point: _pickupPoint,
+                  icon: Icons.my_location,
+                  color: theme.colorScheme.primary,
+                  googleHue: BitmapHue.pickup,
+                ),
+              if (!showPin && _selected != null)
+                MapPin(
+                  point: LatLng(_selected!.lat, _selected!.lng),
                   icon: Icons.place,
                   color: theme.colorScheme.error,
                   googleHue: BitmapHue.destination,
                 ),
             ],
           ),
-          Positioned(
-            top: 12,
-            left: 12,
-            right: 12,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: TextField(
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: _search,
-                      decoration: InputDecoration(
-                        hintText: l10n.searchDestination,
-                        border: InputBorder.none,
-                        icon: const Icon(Icons.search),
-                        suffixIcon: _searching
-                            ? const Padding(
-                                padding: EdgeInsets.all(12),
-                                child: SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                ),
-                              )
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
-                if (_results.isNotEmpty)
-                  Card(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final suggestion in _results)
-                          ListTile(
-                            dense: true,
-                            leading: const Icon(Icons.place_outlined),
-                            title: Text(suggestion.name),
-                            subtitle: Text(
-                              suggestion.address,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            onTap: () => _select(
-                              suggestion.point,
-                              suggestion.name,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 16,
-            child: Card(
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_routing)
-                      Row(
-                        children: [
-                          const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(l10n.searching),
-                        ],
-                      )
-                    else if (route != null)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _destinationLabel ?? l10n.destination,
-                            style: theme.textTheme.bodyMedium,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            l10n.routeSummary(
-                              route.distanceKm.toStringAsFixed(1),
-                              route.durationMinutes.toString(),
-                            ),
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ],
-                      )
-                    else
-                      Text(
-                        _failed ? l10n.routingFailed : l10n.tapMapHint,
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: route == null || _routing ? null : _confirm,
-                      child: Text(l10n.confirmDestination),
-                    ),
-                  ],
+                padding: const EdgeInsets.all(8),
+                child: Material(
+                  color: theme.colorScheme.surface,
+                  shape: const CircleBorder(),
+                  elevation: 2,
+                  child: IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
                 ),
               ),
             ),
           ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: _buildSheet(context, l10n, theme),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSheet(
+    BuildContext context,
+    AppLocalizations l10n,
+    ThemeData theme,
+  ) {
+    final hasSelection = _selected != null && _route != null;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, -2)),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onChanged: _onQueryChanged,
+              onSubmitted: (value) {
+                if (value.trim().length >= 3) {
+                  _search(value.trim());
+                }
+              },
+              decoration: InputDecoration(
+                hintText: l10n.whereTo,
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                prefixIcon: IconButton(
+                  icon: Icon(
+                    hasSelection || _pinMode ? Icons.arrow_back : Icons.search,
+                  ),
+                  onPressed: hasSelection || _pinMode ? _clearSelection : null,
+                ),
+                suffixIcon: _searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_routing)
+              Row(
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(l10n.searching),
+                ],
+              )
+            else if (hasSelection) ...[
+              Text(
+                _selected!.label,
+                style: theme.textTheme.titleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.routeSummary(
+                  _route!.distanceKm.toStringAsFixed(1),
+                  _route!.durationMinutes.toString(),
+                ),
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _confirm,
+                child: Text(l10n.confirmDestination),
+              ),
+            ] else if (_pinMode) ...[
+              Text(
+                _pinAddress ?? l10n.moveMapHint,
+                style: theme.textTheme.bodyLarge,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              if (_route != null)
+                Text(
+                  l10n.routeSummary(
+                    _route!.distanceKm.toStringAsFixed(1),
+                    _route!.durationMinutes.toString(),
+                  ),
+                  style: theme.textTheme.bodyMedium,
+                )
+              else
+                Text(
+                  _failed ? l10n.routingFailed : l10n.moveMapHint,
+                  style: theme.textTheme.bodySmall,
+                ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _route == null ? null : _confirm,
+                child: Text(l10n.useThisAddress),
+              ),
+            ] else if (_suggestions.isNotEmpty)
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _suggestions.length,
+                  itemBuilder: (context, index) {
+                    final suggestion = _suggestions[index];
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
+                        child: Icon(
+                          Icons.place_outlined,
+                          size: 20,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      title: Text(
+                        suggestion.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        suggestion.address,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => _choosePlace(
+                        Place(
+                          label: suggestion.name,
+                          lat: suggestion.point.latitude,
+                          lng: suggestion.point.longitude,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              )
+            else ...[
+              if (_failed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    l10n.routingFailed,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _savedChip(
+                      theme,
+                      icon: Icons.home_outlined,
+                      label: l10n.shortcutHome,
+                      place: _home,
+                      key: 'home',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _savedChip(
+                      theme,
+                      icon: Icons.work_outline,
+                      label: l10n.shortcutWork,
+                      place: _work,
+                      key: 'work',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  l10n.recentPlaces,
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
+              const SizedBox(height: 4),
+              if (_recent.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    l10n.noRecentPlaces,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                )
+              else
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _recent.length,
+                    itemBuilder: (context, index) {
+                      final place = _recent[index];
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.history, size: 20),
+                        title: Text(
+                          place.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => _choosePlace(place),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _savedChip(
+    ThemeData theme, {
+    required IconData icon,
+    required String label,
+    required Place? place,
+    required String key,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: () {
+        if (place != null) {
+          _choosePlace(place);
+          return;
+        }
+        _startPinMode(savingAs: key);
+      },
+      icon: Icon(icon, size: 18),
+      label: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      style: OutlinedButton.styleFrom(
+        alignment: AlignmentDirectional.centerStart,
       ),
     );
   }

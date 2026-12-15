@@ -110,5 +110,10 @@
   "mapTokenMissing": "الخريطة غير مهيأة بعد. أضف مفتاح الخرائط إلى البناء.",
   "mapUnavailable": "تعذر تحميل الخريطة.",
   "pickupLabel": "الانطلاق",
-  "routingFailed": "تعذر حساب المسار. حاول مرة أخرى."
+  "routingFailed": "تعذر حساب المسار. حاول مرة أخرى.",
+  "recentPlaces": "الأماكن الأخيرة",
+  "noRecentPlaces": "لا توجد أماكن أخيرة بعد",
+  "moveMapHint": "حرّك الخريطة لاختيار الموقع",
+  "useThisAddress": "تأكيد الموقع",
+  "searchPlaceHint": "اكتب اسم المكان أو الشارع"
 }

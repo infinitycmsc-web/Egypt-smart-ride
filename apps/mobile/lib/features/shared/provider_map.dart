@@ -35,8 +35,7 @@ class BitmapHue {
   static const double destination = 0;
 }
 
-/// علامة على الخريطة. شكلها يختلف بين المزوّدين: أيقونة في Mapbox،
-/// ودبوس ملوّن في Google (لا يقبل Google أيقونات مرسومة بالكود).
+/// علامة على الخريطة.
 class MapPin {
   const MapPin({
     required this.point,
@@ -62,6 +61,8 @@ class ProviderMap extends StatefulWidget {
     this.pins = const <MapPin>[],
     this.route,
     this.onTap,
+    this.onCameraIdle,
+    this.centerPin,
     this.showUserLocation = false,
     this.showAttribution = true,
   });
@@ -72,6 +73,13 @@ class ProviderMap extends StatefulWidget {
   final List<MapPin> pins;
   final RouteInfo? route;
   final ValueChanged<LatLng>? onTap;
+
+  /// يُنادى بعد توقف الكاميرا (سحب الخريطة أو تحريكها).
+  final ValueChanged<LatLng>? onCameraIdle;
+
+  /// دبوس ثابت في منتصف الشاشة، يُستخدم لاختيار نقطة بسحب الخريطة.
+  final Widget? centerPin;
+
   final bool showUserLocation;
   final bool showAttribution;
 
@@ -81,6 +89,8 @@ class ProviderMap extends StatefulWidget {
 
 class _ProviderMapState extends State<ProviderMap> {
   final MapController _mapboxController = MapController();
+  gmaps.GoogleMapController? _googleController;
+  LatLng? _lastGoogleCenter;
 
   @override
   void initState() {
@@ -99,12 +109,9 @@ class _ProviderMapState extends State<ProviderMap> {
     final theme = Theme.of(context);
     final map = MapConfig.isGoogle ? _buildGoogle(theme) : _buildMapbox(theme);
 
-    if (!MapConfig.isMapbox || !widget.showAttribution) {
-      return map;
-    }
-    return Stack(
-      children: [
-        map,
+    final overlays = <Widget>[
+      map,
+      if (MapConfig.isMapbox && widget.showAttribution)
         Positioned(
           left: 8,
           bottom: 8,
@@ -117,8 +124,21 @@ class _ProviderMapState extends State<ProviderMap> {
             ),
           ),
         ),
-      ],
-    );
+      if (widget.centerPin != null)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Align(
+              alignment: Alignment.center,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: widget.centerPin,
+              ),
+            ),
+          ),
+        ),
+    ];
+
+    return Stack(children: overlays);
   }
 
   Widget _buildMapbox(ThemeData theme) {
@@ -128,6 +148,12 @@ class _ProviderMapState extends State<ProviderMap> {
         initialCenter: widget.center,
         initialZoom: widget.zoom,
         onTap: widget.onTap == null ? null : (_, point) => widget.onTap!(point),
+        onPositionChanged: (camera, hasGesture) {
+          final handler = widget.onCameraIdle;
+          if (handler != null && hasGesture) {
+            handler(camera.center);
+          }
+        },
       ),
       children: [
         TileLayer(
@@ -166,10 +192,23 @@ class _ProviderMapState extends State<ProviderMap> {
         target: _toGoogle(widget.center),
         zoom: widget.zoom,
       ),
-      onMapCreated: widget.controller.attachGoogle,
+      onMapCreated: (controller) {
+        _googleController = controller;
+        widget.controller.attachGoogle(controller);
+      },
       onTap: widget.onTap == null
           ? null
           : (point) => widget.onTap!(_fromGoogle(point)),
+      onCameraMove: (position) {
+        _lastGoogleCenter = _fromGoogle(position.target);
+      },
+      onCameraIdle: () {
+        final handler = widget.onCameraIdle;
+        final center = _lastGoogleCenter;
+        if (handler != null && center != null) {
+          handler(center);
+        }
+      },
       myLocationEnabled: widget.showUserLocation,
       myLocationButtonEnabled: false,
       compassEnabled: false,

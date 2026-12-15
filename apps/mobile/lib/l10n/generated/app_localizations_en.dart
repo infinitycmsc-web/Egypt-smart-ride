@@ -367,4 +367,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routingFailed => 'Could not calculate the route. Try again.';
+
+  @override
+  String get recentPlaces => 'Recent';
+
+  @override
+  String get noRecentPlaces => 'No recent places yet';
+
+  @override
+  String get moveMapHint => 'Move the map to choose a spot';
+
+  @override
+  String get useThisAddress => 'Confirm this location';
+
+  @override
+  String get searchPlaceHint => 'Type a place or street name';
 }

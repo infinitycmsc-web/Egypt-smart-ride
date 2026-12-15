@@ -171,5 +171,10 @@
         "type": "String"
       }
     }
-  }
+  },
+  "recentPlaces": "Recent",
+  "noRecentPlaces": "No recent places yet",
+  "moveMapHint": "Move the map to choose a spot",
+  "useThisAddress": "Confirm this location",
+  "searchPlaceHint": "Type a place or street name"
 }
