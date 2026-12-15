@@ -1,0 +1,49 @@
+name: sync-source
+
+# يستقبل حزمة المصدر المرفوعة يدويا (source_*.zip) ويفكها على الفرع.
+# الغرض: تسليم الكود من غير صلاحية push مباشرة على المستودع.
+
+on:
+  push:
+    paths:
+      - "*source_*.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-source
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: ${{ hashFiles('*source_*.zip') != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack source
+        run: |
+          set -euo pipefail
+          archive=$(ls *source_*.zip | head -1)
+          echo "using $archive"
+          rm -rf /tmp/unpacked && mkdir -p /tmp/unpacked
+          unzip -q -o "$archive" -d /tmp/unpacked
+          if [ ! -d /tmp/unpacked/egypt-smart-ride ]; then
+            echo "archive does not contain the expected egypt-smart-ride folder" >&2
+            exit 1
+          fi
+          cp -a /tmp/unpacked/egypt-smart-ride/. .
+          rm -f *source_*.zip
+      - name: Commit
+        run: |
+          set -euo pipefail
+          git config user.name "smartride-bot"
+          git config user.email "smartride-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "chore: sync source from uploaded archive"
+          git push
