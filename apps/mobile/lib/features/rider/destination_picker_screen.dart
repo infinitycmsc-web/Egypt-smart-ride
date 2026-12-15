@@ -161,8 +161,6 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
             children: [
               TileLayer(
                 urlTemplate: MapboxConfig.rasterTiles(),
-                tileDimension: 512,
-                zoomOffset: -1,
                 maxZoom: 19,
                 userAgentPackageName: 'com.smartride.eg.rider',
               ),

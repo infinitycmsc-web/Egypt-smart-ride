@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../shared/demo_banner.dart';
-import '../shared/placeholder_map.dart';
+import '../shared/live_map_card.dart';
 import 'rider_request_screen.dart';
 
 /// شاشة الراكب الرئيسية: الخريطة والوجهة والوصول السريع.
@@ -20,7 +20,7 @@ class RiderHomeScreen extends StatelessWidget {
         children: [
           const DemoBanner(),
           const SizedBox(height: 16),
-          PlaceholderMap(height: 220, caption: l10n.mapYourLocation),
+          const LiveMapCard(height: 220),
           const SizedBox(height: 16),
           Card(
             child: ListTile(

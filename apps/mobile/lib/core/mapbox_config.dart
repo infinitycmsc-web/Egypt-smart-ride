@@ -6,8 +6,8 @@ class MapboxConfig {
 
   static bool get hasToken => token.isNotEmpty;
 
-  /// قالب بلاطات Mapbox بصيغة نقطية، يعمل مع أي مزود خرائط في الواجهة.
+  /// بلاطات Mapbox النقطية بمقاس 256، وهي الأوسع توافقا مع أي ودجت خرائط.
   static String rasterTiles({String style = 'streets-v12'}) =>
-      'https://api.mapbox.com/styles/v1/mapbox/$style/tiles/512/{z}/{x}/{y}@2x'
+      'https://api.mapbox.com/styles/v1/mapbox/$style/tiles/256/{z}/{x}/{y}'
       '?access_token=$token';
 }
