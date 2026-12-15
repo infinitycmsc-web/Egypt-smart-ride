@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../models/driver_profile.dart';
 import '../models/place.dart';
 import '../models/ride.dart';
@@ -35,19 +33,19 @@ class MockRideRepository implements RideRepository {
   Future<TripQuote> quote({
     required Place pickup,
     required Place dropoff,
+    required double distanceKm,
+    required int durationMinutes,
   }) async {
-    final straightKm = _haversineKm(pickup.lat, pickup.lng, dropoff.lat, dropoff.lng);
-    final distanceKm = double.parse((straightKm * 1.35).toStringAsFixed(1));
-    final durationMinutes = math.max(4, (distanceKm / 24 * 60).round());
-
     final raw = _IllustrativeTariff.baseFare +
         _IllustrativeTariff.perKm * distanceKm +
         _IllustrativeTariff.perMinute * durationMinutes;
-    final withMinimum = math.max(raw, _IllustrativeTariff.minimumFare);
+    final withMinimum = raw < _IllustrativeTariff.minimumFare
+        ? _IllustrativeTariff.minimumFare
+        : raw;
     final fare = (withMinimum * 2).round() / 2;
 
     return TripQuote(
-      distanceKm: distanceKm,
+      distanceKm: double.parse(distanceKm.toStringAsFixed(1)),
       durationMinutes: durationMinutes,
       fareEgp: fare,
       minimumFareEgp: _IllustrativeTariff.minimumFare,
@@ -79,18 +77,4 @@ class MockRideRepository implements RideRepository {
 
   @override
   Future<DriverProfile?> currentDriver() async => _demoDriver;
-
-  static double _haversineKm(double lat1, double lng1, double lat2, double lng2) {
-    const earthKm = 6371.0;
-    final dLat = _rad(lat2 - lat1);
-    final dLng = _rad(lng2 - lng1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(_rad(lat1)) *
-            math.cos(_rad(lat2)) *
-            math.sin(dLng / 2) *
-            math.sin(dLng / 2);
-    return earthKm * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-  }
-
-  static double _rad(double degrees) => degrees * math.pi / 180;
 }

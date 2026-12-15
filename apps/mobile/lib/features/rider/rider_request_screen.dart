@@ -4,11 +4,13 @@ import '../../core/money.dart';
 import '../../data/repositories.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/place.dart';
+import '../../models/route_info.dart';
 import '../../models/trip_quote.dart';
 import '../shared/placeholder_map.dart';
+import 'destination_picker_screen.dart';
 import 'rider_tracking_screen.dart';
 
-/// شاشة طلب الرحلة: نقطة الانطلاق والوجهة وعرض السعر.
+/// شاشة طلب الرحلة: نقطة الانطلاق، ثم الوجهة من الخريطة، ثم عرض السعر.
 class RiderRequestScreen extends StatefulWidget {
   const RiderRequestScreen({super.key});
 
@@ -17,30 +19,38 @@ class RiderRequestScreen extends StatefulWidget {
 }
 
 class _RiderRequestScreenState extends State<RiderRequestScreen> {
+  /// نقطة انطلاق تجريبية في القاهرة حتى نضيف تحديد الموقع الحقيقي.
   static const Place _pickup = Place(
-    label: 'pickup-demo',
+    label: 'نقطة الانطلاق',
     lat: 30.0444,
     lng: 31.2357,
   );
-  static const Place _dropoff = Place(
-    label: 'dropoff-demo',
-    lat: 30.0626,
-    lng: 31.2497,
-  );
 
+  DestinationSelection? _selection;
   TripQuote? _quote;
   bool _loading = false;
   bool _submitting = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadQuote();
-  }
-
-  Future<void> _loadQuote() async {
-    setState(() => _loading = true);
-    final quote = await rideRepository.quote(pickup: _pickup, dropoff: _dropoff);
+  Future<void> _pickDestination() async {
+    final selection = await Navigator.of(context).push<DestinationSelection>(
+      MaterialPageRoute<DestinationSelection>(
+        builder: (_) => const DestinationPickerScreen(pickup: _pickup),
+      ),
+    );
+    if (selection == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _selection = selection;
+      _quote = null;
+      _loading = true;
+    });
+    final quote = await rideRepository.quote(
+      pickup: _pickup,
+      dropoff: selection.destination,
+      distanceKm: selection.route.distanceKm,
+      durationMinutes: selection.route.durationMinutes,
+    );
     if (!mounted) {
       return;
     }
@@ -52,13 +62,14 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
 
   Future<void> _confirm() async {
     final quote = _quote;
-    if (quote == null || _submitting) {
+    final selection = _selection;
+    if (quote == null || selection == null || _submitting) {
       return;
     }
     setState(() => _submitting = true);
     final ride = await rideRepository.requestRide(
       pickup: _pickup,
-      dropoff: _dropoff,
+      dropoff: selection.destination,
       quote: quote,
     );
     if (!mounted) {
@@ -75,12 +86,14 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final quote = _quote;
+    final selection = _selection;
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.requestTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          PlaceholderMap(height: 180, caption: l10n.mapRoute),
+          PlaceholderMap(height: 160, caption: l10n.mapRoute),
           const SizedBox(height: 16),
           Card(
             child: Column(
@@ -94,7 +107,11 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
                 ListTile(
                   leading: const Icon(Icons.place_outlined),
                   title: Text(l10n.destination),
-                  subtitle: Text(l10n.destinationDemo),
+                  subtitle: Text(
+                    selection?.destination.label ?? l10n.tapMapHint,
+                  ),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: _pickDestination,
                 ),
               ],
             ),
@@ -105,7 +122,7 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
               padding: EdgeInsets.all(24),
               child: Center(child: CircularProgressIndicator()),
             )
-          else if (quote != null)
+          else if (quote != null && selection != null)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -115,7 +132,8 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(l10n.estimatedFare, style: theme.textTheme.titleMedium),
+                        Text(l10n.estimatedFare,
+                            style: theme.textTheme.titleMedium),
                         Text(
                           Money.formatEgp(quote.fareEgp),
                           style: theme.textTheme.headlineSmall
@@ -124,8 +142,8 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(l10n.distanceAndTime(
-                      quote.distanceKm.toString(),
+                    Text(l10n.routeSummary(
+                      quote.distanceKm.toStringAsFixed(1),
                       quote.durationMinutes.toString(),
                     )),
                     const SizedBox(height: 8),
@@ -135,10 +153,17 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
               ),
             ),
           const SizedBox(height: 24),
-          FilledButton(
-            onPressed: quote == null || _submitting ? null : _confirm,
-            child: Text(_submitting ? l10n.sending : l10n.confirmRide),
-          ),
+          if (selection == null)
+            FilledButton.icon(
+              onPressed: _pickDestination,
+              icon: const Icon(Icons.map_outlined),
+              label: Text(l10n.pickOnMap),
+            )
+          else
+            FilledButton(
+              onPressed: quote == null || _submitting ? null : _confirm,
+              child: Text(_submitting ? l10n.sending : l10n.confirmRide),
+            ),
           const SizedBox(height: 12),
           Text(
             l10n.cashNote,

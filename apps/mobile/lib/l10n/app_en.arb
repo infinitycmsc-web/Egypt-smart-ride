@@ -150,5 +150,26 @@
   "rideStatus_cancelled": "Cancelled",
   "rideStatus_expired": "Expired",
   "rideStatus_noDriverFound": "No driver found",
-  "demoDriverName": "Demo driver"
+  "demoDriverName": "Demo driver",
+  "searchDestination": "Search for a place",
+  "tapMapHint": "Tap the map to set your destination",
+  "pickOnMap": "Pick on the map",
+  "confirmDestination": "Confirm destination",
+  "searching": "Searching...",
+  "noPlacesFound": "No places found",
+  "routeSummary": "{km} km · {minutes} min",
+  "mapTokenMissing": "The map is not configured yet. Add the map token to the build.",
+  "mapUnavailable": "The map could not be loaded.",
+  "pickupLabel": "Pickup",
+  "routingFailed": "Could not calculate the route. Try again.",
+  "@routeSummary": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  }
 }

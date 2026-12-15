@@ -99,5 +99,16 @@
   "rideStatus_cancelled": "ملغاة",
   "rideStatus_expired": "منتهية الصلاحية",
   "rideStatus_noDriverFound": "لا يوجد سائق متاح",
-  "demoDriverName": "سائق تجريبي"
+  "demoDriverName": "سائق تجريبي",
+  "searchDestination": "ابحث عن مكان",
+  "tapMapHint": "اضغط على الخريطة لتحديد الوجهة",
+  "pickOnMap": "تحديد من الخريطة",
+  "confirmDestination": "تأكيد الوجهة",
+  "searching": "جاري البحث...",
+  "noPlacesFound": "لا توجد نتائج",
+  "routeSummary": "{km} كم · {minutes} دقيقة",
+  "mapTokenMissing": "الخريطة غير مهيأة بعد. أضف مفتاح الخرائط إلى البناء.",
+  "mapUnavailable": "تعذر تحميل الخريطة.",
+  "pickupLabel": "الانطلاق",
+  "routingFailed": "تعذر حساب المسار. حاول مرة أخرى."
 }

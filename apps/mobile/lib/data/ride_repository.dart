@@ -5,7 +5,13 @@ import '../models/trip_quote.dart';
 
 /// العقد الذي تنفذه طبقة البيانات، تجريبية الآن وموصولة بالخدمة لاحقا.
 abstract class RideRepository {
-  Future<TripQuote> quote({required Place pickup, required Place dropoff});
+  /// السعر يُحسب من مسافة وزمن المسار الحقيقيين، لا من خط مستقيم.
+  Future<TripQuote> quote({
+    required Place pickup,
+    required Place dropoff,
+    required double distanceKm,
+    required int durationMinutes,
+  });
 
   Future<Ride> requestRide({
     required Place pickup,
