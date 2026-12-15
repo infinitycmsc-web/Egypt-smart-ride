@@ -1,0 +1,154 @@
+{
+  "@@locale": "en",
+  "appTitle": "Smart Ride",
+  "appTitleDriver": "Smart Ride Driver",
+  "navRide": "Ride",
+  "navTrips": "My trips",
+  "navAccount": "Account",
+  "navRequests": "Requests",
+  "navEarnings": "Earnings",
+  "navDocuments": "Documents",
+  "demoBanner": "Demo build: the data shown is for preview only and is not connected to the service yet.",
+  "whereTo": "Where to?",
+  "whereToSubtitle": "Set your pickup and destination",
+  "shortcuts": "Shortcuts",
+  "shortcutHome": "Home",
+  "shortcutWork": "Work",
+  "shortcutEmergency": "Emergency",
+  "pricingTitle": "How the price works",
+  "pricingFixed": "The fare is fixed and calculated from the approved tariff. You see it before you confirm.",
+  "pricingNegotiation": "Negotiation and rider offers arrive in the second release.",
+  "mapYourLocation": "Your current location on the map",
+  "mapRoute": "Ride route on the map",
+  "mapArea": "Your area on the map",
+  "mapPlaceholder": "The map is added once a maps provider is chosen",
+  "requestTitle": "Request a ride",
+  "pickup": "Pickup",
+  "destination": "Destination",
+  "pickupDemo": "Current pickup point",
+  "destinationDemo": "Demo destination",
+  "estimatedFare": "Estimated fare",
+  "distanceAndTime": "{km} km, about {minutes} min",
+  "@distanceAndTime": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmRide": "Confirm request",
+  "sending": "Sending the request...",
+  "cashNote": "Payment is cash to the driver. Confirming means you accept the shown fare.",
+  "trackingTitle": "Track your ride",
+  "rideStatus": "Ride status",
+  "shareRide": "Share",
+  "callDriver": "Call",
+  "emergency": "Emergency",
+  "actionNotReady": "{action} will be available once the service is connected.",
+  "@actionNotReady": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "trackingNote": "This screen shows demo data until the rides service is connected.",
+  "historyTitle": "My trips",
+  "historyEmpty": "No trips yet. Request your first ride from the home screen.",
+  "tripSubtitle": "{status} · {km} km",
+  "@tripSubtitle": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTitle": "My account",
+  "demoAccount": "Demo account",
+  "roleLabel": "Role: {role}",
+  "@roleLabel": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "roleRider": "Rider",
+  "roleDriver": "Driver",
+  "verifyPhone": "Phone verification",
+  "verifyPhoneLater": "Added in the second milestone",
+  "privacyPolicy": "Privacy policy",
+  "privacyPolicyLater": "Written before launch",
+  "supportTitle": "Support and emergency",
+  "supportLater": "Operating numbers are approved before launch",
+  "versionLabel": "Demo build 0.1.0",
+  "language": "Language",
+  "languageArabic": "العربية",
+  "languageEnglish": "English",
+  "driverRequestsTitle": "Ride requests",
+  "online": "Ready for rides",
+  "offline": "Not available",
+  "onlineSubtitle": "Nearby rider requests will appear here.",
+  "offlineSubtitle": "No requests arrive until you turn receiving on.",
+  "demoRequest": "Demo request",
+  "distanceLine": "{km} km · {minutes} min",
+  "@distanceLine": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "acceptRequest": "Accept request",
+  "currentRideTitle": "Current ride",
+  "currentStatus": "Current status",
+  "fareShown": "Shown fare: {fare}",
+  "@fareShown": {
+    "placeholders": {
+      "fare": {
+        "type": "String"
+      }
+    }
+  },
+  "commissionNote": "The platform commission is calculated from the admin settings.",
+  "arrivedAtPickup": "I arrived at the pickup point",
+  "startRide": "Start the ride",
+  "finishRide": "Finish the ride",
+  "rideFinished": "The ride is finished.",
+  "earningsTitle": "Earnings",
+  "todayEarnings": "Today's earnings",
+  "earningsNote": "Earnings appear once the service is connected and the commission is set by the admin.",
+  "tripLog": "Trip log",
+  "tripLogEmpty": "Empty in the demo build",
+  "wallet": "Wallet",
+  "walletLater": "Added in the second release",
+  "documentsTitle": "My documents",
+  "docsPending": "Your account is not approved yet. No requests arrive before the documents are reviewed and the account is approved.",
+  "notUploaded": "Not uploaded",
+  "upload": "Upload",
+  "uploadLater": "Uploading documents is enabled once the storage service is connected.",
+  "docLicense": "Driving license",
+  "docVehicleLicense": "Vehicle license",
+  "docNationalId": "National ID",
+  "docVehiclePhotos": "Vehicle photos, inside and out",
+  "rideStatus_requested": "Requested",
+  "rideStatus_searching": "Looking for a driver",
+  "rideStatus_offered": "Waiting for the driver to accept",
+  "rideStatus_assigned": "Driver assigned",
+  "rideStatus_driverArriving": "Driver on the way",
+  "rideStatus_inProgress": "Ride in progress",
+  "rideStatus_completed": "Completed",
+  "rideStatus_cancelled": "Cancelled",
+  "rideStatus_expired": "Expired",
+  "rideStatus_noDriverFound": "No driver found",
+  "demoDriverName": "Demo driver"
+}

@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+
+import '../../core/app_config.dart';
+import '../../core/locale_controller.dart';
+import '../../l10n/generated/app_localizations.dart';
+
+/// شاشة الحساب المشتركة بين الراكب والسائق، وفيها مبدل اللغة.
+class AccountScreen extends StatelessWidget {
+  const AccountScreen({super.key, this.role = AppRole.rider});
+
+  final AppRole role;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final roleName = role == AppRole.rider ? l10n.roleRider : l10n.roleDriver;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.accountTitle)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+              title: Text(l10n.demoAccount),
+              subtitle: Text(l10n.roleLabel(roleName)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.language),
+                      const SizedBox(width: 8),
+                      Text(l10n.language),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(value: 'ar', label: Text(l10n.languageArabic)),
+                      ButtonSegment(value: 'en', label: Text(l10n.languageEnglish)),
+                    ],
+                    selected: {languageCode},
+                    onSelectionChanged: (selection) =>
+                        localeController.setLanguage(selection.first),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.verified_user_outlined),
+                  title: Text(l10n.verifyPhone),
+                  subtitle: Text(l10n.verifyPhoneLater),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.shield_outlined),
+                  title: Text(l10n.privacyPolicy),
+                  subtitle: Text(l10n.privacyPolicyLater),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.support_agent),
+                  title: Text(l10n.supportTitle),
+                  subtitle: Text(l10n.supportLater),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            l10n.versionLabel,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
