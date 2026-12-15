@@ -1,0 +1,32 @@
+{
+  "name": "sync",
+  "on": {
+    "push": null,
+    "workflow_dispatch": null
+  },
+  "permissions": {
+    "contents": "write"
+  },
+  "concurrency": {
+    "group": "sync",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "sync": {
+      "runs-on": "ubuntu-latest",
+      "steps": [
+        {
+          "uses": "actions/checkout@v4"
+        },
+        {
+          "name": "Unpack source archive",
+          "run": "set +e\n{\n  rm -f sync.yml sync-source.yml\n  archive=$(ls *source_*.zip 2>/dev/null | head -1)\n  echo \"archive=$archive\"\n  rm -rf /tmp/unpacked && mkdir -p /tmp/unpacked\n  unzip -o \"$archive\" -d /tmp/unpacked\n  echo \"unzip exit=$?\"\n  rm -rf /tmp/unpacked/egypt-smart-ride/.github\n  cp -a /tmp/unpacked/egypt-smart-ride/. .\n  echo \"cp exit=$?\"\n  rm -f *source_*.zip\n  echo '== after'; ls -la\n} > /tmp/synclog 2>&1\ncp /tmp/synclog SYNC_LOG.txt\ncat SYNC_LOG.txt\nexit 0\n"
+        },
+        {
+          "name": "Commit source",
+          "run": "set -euo pipefail\ngit config user.name smartride-bot\ngit config user.email smartride-bot@users.noreply.github.com\ngit checkout -B main\ngit add -A\nif git diff --cached --quiet; then echo 'nothing to commit'; exit 0; fi\ngit commit -m 'chore: sync source from uploaded archive'\ngit push origin main\n"
+        }
+      ]
+    }
+  }
+}
