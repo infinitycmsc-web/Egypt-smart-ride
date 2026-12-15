@@ -28,3 +28,4 @@ GoogleService-Info.plist
 # Editor and OS
 .DS_Store
 .vscode/
+apps/mobile/android/key.properties
