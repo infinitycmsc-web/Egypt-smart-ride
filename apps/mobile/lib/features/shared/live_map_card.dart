@@ -7,11 +7,10 @@ import '../../l10n/generated/app_localizations.dart';
 import 'placeholder_map.dart';
 import 'provider_map.dart';
 
-/// خريطة حقيقية تعرض موقع المستخدم الحالي، وتتراجع إلى وسط القاهرة
-/// إذا لم يُسمح بالوصول إلى الموقع.
+/// خريطة حقيقية؛ عند تعذّر إذن الموقع نعرض القاهرة كمنطقة افتراضية
+/// من دون الادعاء أن دبوس الموقع هو موقع المستخدم الفعلي.
 class LiveMapCard extends StatefulWidget {
   const LiveMapCard({super.key, this.height = 220});
-
   final double height;
 
   @override
@@ -20,7 +19,6 @@ class LiveMapCard extends StatefulWidget {
 
 class _LiveMapCardState extends State<LiveMapCard> {
   static const LatLng _cairoFallback = LatLng(30.0444, 31.2357);
-
   final ProviderMapController _controller = ProviderMapController();
   LatLng? _position;
   bool _locating = true;
@@ -32,43 +30,41 @@ class _LiveMapCardState extends State<LiveMapCard> {
   }
 
   Future<void> _locate() async {
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
     setState(() => _locating = true);
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        if (mounted) {
-          setState(() => _locating = false);
-        }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) setState(() => _locating = false);
         return;
       }
+
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
-        if (mounted) {
-          setState(() => _locating = false);
-        }
+        if (mounted) setState(() => _locating = false);
         return;
       }
-      final position = await Geolocator.getCurrentPosition();
-      if (!mounted) {
-        return;
-      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      if (!mounted) return;
+
       final point = LatLng(position.latitude, position.longitude);
       setState(() {
         _position = point;
         _locating = false;
       });
       _controller.move(point, 15);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _locating = false);
-      }
+    } catch (error) {
+      debugPrint('Current location unavailable: $error');
+      if (mounted) setState(() => _locating = false);
     }
   }
 
@@ -82,7 +78,6 @@ class _LiveMapCardState extends State<LiveMapCard> {
     }
 
     final center = _position ?? _cairoFallback;
-
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: SizedBox(
@@ -93,15 +88,17 @@ class _LiveMapCardState extends State<LiveMapCard> {
               controller: _controller,
               center: center,
               zoom: 14,
-              showUserLocation: true,
-              pins: [
-                MapPin(
-                  point: center,
-                  icon: Icons.my_location,
-                  color: theme.colorScheme.primary,
-                  googleHue: BitmapHue.pickup,
-                ),
-              ],
+              showUserLocation: _position != null,
+              pins: _position == null
+                  ? const <MapPin>[]
+                  : [
+                      MapPin(
+                        point: center,
+                        icon: Icons.my_location,
+                        color: theme.colorScheme.primary,
+                        googleHue: BitmapHue.pickup,
+                      ),
+                    ],
             ),
             Positioned(
               right: 8,
