@@ -1,5 +1,5 @@
-archive=1-source_20261215e.zip
-Archive:  1-source_20261215e.zip
+archive=2-source_20261215f.zip
+Archive:  2-source_20261215f.zip
    creating: /tmp/unpacked/egypt-smart-ride/
    creating: /tmp/unpacked/egypt-smart-ride/infra/
   inflating: /tmp/unpacked/egypt-smart-ride/infra/docker-compose.yml  
@@ -27,6 +27,7 @@ Archive:  1-source_20261215e.zip
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/locale_controller.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/app_config.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/l10n_labels.dart  
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/geoapify_config.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/mapbox_config.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/theme.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/map_config.dart  
@@ -36,8 +37,10 @@ Archive:  1-source_20261215e.zip
    creating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/map_service.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/google_maps_client.dart  
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/composite_map_service.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/ride_repository.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/map_service_factory.dart  
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/geoapify_client.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/current_location.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/mock_ride_repository.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/data/repositories.dart  
@@ -79,6 +82,7 @@ Archive:  1-source_20261215e.zip
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/features/shared/provider_map.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/app.dart  
    creating: /tmp/unpacked/egypt-smart-ride/apps/mobile/test/
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/test/geoapify_client_test.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/test/ride_status_test.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/test/mapbox_client_test.dart  
   inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/test/app_smoke_test.dart  
@@ -241,10 +245,10 @@ unzip exit=0
 cp exit=0
 == after
 total 44
-drwxr-xr-x 8 runner runner 4096 Dec 15 20:36 .
-drwxr-xr-x 3 runner runner 4096 Dec 15 20:36 ..
-drwxr-xr-x 7 runner runner 4096 Dec 15 20:36 .git
-drwxr-xr-x 3 runner runner 4096 Dec 15 20:36 .github
+drwxr-xr-x 8 runner runner 4096 Dec 15 20:51 .
+drwxr-xr-x 3 runner runner 4096 Dec 15 20:51 ..
+drwxr-xr-x 7 runner runner 4096 Dec 15 20:51 .git
+drwxr-xr-x 3 runner runner 4096 Dec 15 20:51 .github
 -rw-r--r-- 1 runner runner  502 Dec 15 20:28 .gitignore
 -rw-r--r-- 1 runner runner 3788 Dec 15 20:28 README.md
 -rw-r--r-- 1 runner runner  755 Dec 15 20:28 SYNC_LOG.txt
