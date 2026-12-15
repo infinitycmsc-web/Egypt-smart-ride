@@ -250,6 +250,8 @@ class FirestoreRideService {
       'plate': plate,
       'licenseNumber': licenseNumber,
       'nationalId': nationalId,
+      'phone': _auth.currentUser?.phoneNumber ?? '',
+      'email': _auth.currentUser?.email ?? '',
       'status': 'pending',
       'isOnline': false,
       'rating': 5,

@@ -15,8 +15,10 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // الأدمن يُقرأ من مستند المستخدم، والقواعد تمنع أي مستخدم من تغيير دوره بنفسه.
     function isAdmin() {
-      return signedIn() && request.auth.token.admin == true;
+      return signedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     function isRideParty(ride) {
@@ -47,7 +49,8 @@ service cloud.firestore {
     match /rides/{rideId} {
       allow read: if signedIn() && (
         isRideParty(resource.data) ||
-        resource.data.status in ['searching', 'offered']
+        resource.data.status in ['searching', 'offered'] ||
+        isAdmin()
       );
       allow create: if signedIn() &&
         request.resource.data.riderId == request.auth.uid &&

@@ -1,0 +1,351 @@
+import 'package:flutter/material.dart';
+
+import '../../core/design_system.dart';
+import '../../core/money.dart';
+import '../../data/admin_service.dart';
+import '../../data/firestore_ride_service.dart';
+import '../../models/ride_status.dart';
+
+/// لوحة الإدارة: اعتماد السائقين ومتابعة الرحلات الجارية.
+/// تظهر فقط لحساب دوره admin، والقواعد تفرض نفس القيد على مستوى الخادم.
+class AdminScreen extends StatefulWidget {
+  const AdminScreen({super.key});
+
+  @override
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
+class _AdminScreenState extends State<AdminScreen> {
+  final AdminService _service = AdminService();
+  String? _busyDriverId;
+
+  Future<void> _decide(DriverApplication driver, bool approve) async {
+    setState(() => _busyDriverId = driver.id);
+    try {
+      await _service.decideDriver(driverId: driver.id, approve: approve);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            approve
+                ? 'اتعتمد ${driver.name.isEmpty ? 'السائق' : driver.name}'
+                : 'اترفض ${driver.name.isEmpty ? 'السائق' : driver.name}',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('مقدرناش نحفظ القرار: $error')));
+    } finally {
+      if (mounted) setState(() => _busyDriverId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<bool>(
+      stream: _service.watchIsAdmin(),
+      builder: (context, adminSnapshot) {
+        if (adminSnapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (adminSnapshot.data != true) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('لوحة الإدارة')),
+            body: const Center(
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: Text(
+                  'الشاشة دي للحسابات الإدارية بس.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          );
+        }
+        return DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('لوحة الإدارة'),
+              bottom: const TabBar(
+                indicatorColor: AppColors.yellow,
+                labelColor: Colors.white,
+                unselectedLabelColor: Colors.white70,
+                tabs: [
+                  Tab(text: 'اعتماد السائقين'),
+                  Tab(text: 'الرحلات الحالية'),
+                ],
+              ),
+            ),
+            body: TabBarView(
+              children: [
+                _DriversQueue(
+                  service: _service,
+                  busyDriverId: _busyDriverId,
+                  onDecide: _decide,
+                ),
+                _LiveRides(service: _service),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DriversQueue extends StatelessWidget {
+  const _DriversQueue({
+    required this.service,
+    required this.busyDriverId,
+    required this.onDecide,
+  });
+
+  final AdminService service;
+  final String? busyDriverId;
+  final Future<void> Function(DriverApplication driver, bool approve) onDecide;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<DriverApplication>>(
+      stream: service.watchPendingDrivers(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Text(
+                'مقدرناش نقرأ الطلبات: ${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        final drivers = snapshot.data ?? const <DriverApplication>[];
+        if (drivers.isEmpty) {
+          return ListView(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Text(
+                    'مفيش سائقين مستنيين اعتماد دلوقتي.',
+                    style: AppType.body.copyWith(color: AppColors.inkMuted),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          itemCount: drivers.length,
+          itemBuilder: (context, index) {
+            final driver = drivers[index];
+            final busy = busyDriverId == driver.id;
+            return Card(
+              margin: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const CircleAvatar(
+                          backgroundColor: AppColors.navy,
+                          child: Icon(Icons.person, color: Colors.white),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                driver.name.isEmpty ? 'سائق جديد' : driver.name,
+                                style: AppType.section
+                                    .copyWith(color: AppColors.ink),
+                              ),
+                              Text(
+                                driver.phone.isNotEmpty
+                                    ? driver.phone
+                                    : (driver.email.isNotEmpty
+                                        ? driver.email
+                                        : 'من غير رقم'),
+                                style: AppType.caption
+                                    .copyWith(color: AppColors.inkMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.yellow.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'قيد المراجعة',
+                            style: AppType.caption
+                                .copyWith(color: AppColors.navy),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _row('العربية', driver.vehicleModel),
+                    _row('اللوحة', driver.plate),
+                    _row('رخصة القيادة', driver.licenseNumber),
+                    _row('الرقم القومي', driver.nationalId),
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: busy ? null : () => onDecide(driver, true),
+                            child: Text(busy ? '...' : 'اعتماد'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed:
+                                busy ? null : () => onDecide(driver, false),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.danger,
+                              side: const BorderSide(color: AppColors.danger),
+                            ),
+                            child: const Text('رفض'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _row(String label, String value) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 110,
+              child: Text(
+                label,
+                style: AppType.caption.copyWith(color: AppColors.inkMuted),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                value.isEmpty ? '—' : value,
+                style: AppType.body.copyWith(color: AppColors.ink),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _LiveRides extends StatelessWidget {
+  const _LiveRides({required this.service});
+
+  final AdminService service;
+
+  static const Map<RideStatus, String> _labels = {
+    RideStatus.searching: 'بيدور على سائق',
+    RideStatus.offered: 'فيه عرض سعر',
+    RideStatus.assigned: 'اتقبلت',
+    RideStatus.driverArriving: 'السائق في الطريق',
+    RideStatus.inProgress: 'جارية',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<LiveRide>>(
+      stream: service.watchLiveRides(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Text(
+                'مقدرناش نقرأ الرحلات: ${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        final rides = snapshot.data ?? const <LiveRide>[];
+        if (rides.isEmpty) {
+          return ListView(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Text(
+                    'مفيش رحلات جارية دلوقتي.',
+                    style: AppType.body.copyWith(color: AppColors.inkMuted),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          itemCount: rides.length,
+          itemBuilder: (context, index) {
+            final ride = rides[index];
+            return Card(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: ListTile(
+                title: Text(
+                  _labels[ride.status] ?? ride.status.name,
+                  style: AppType.section.copyWith(color: AppColors.ink),
+                ),
+                subtitle: Text(
+                  '${ride.pickup.label} → ${ride.dropoff.label}\n'
+                  'الراكب: ${_short(ride.riderId)} · '
+                  'السائق: ${ride.driverName ?? _short(ride.driverId)}',
+                  style: AppType.caption.copyWith(color: AppColors.inkMuted),
+                ),
+                isThreeLine: true,
+                trailing: Text(
+                  Money.formatEgp(ride.fareEgp),
+                  style: AppType.title.copyWith(color: AppColors.navy),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  String _short(String? id) {
+    if (id == null || id.isEmpty) return '—';
+    return id.length <= 6 ? id : id.substring(0, 6);
+  }
+}

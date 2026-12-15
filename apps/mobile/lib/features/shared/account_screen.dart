@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_config.dart';
+import '../../core/design_system.dart';
 import '../../core/locale_controller.dart';
+import '../../data/admin_service.dart';
+import '../../data/auth_service.dart';
+import '../../data/firebase_bootstrap.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../admin/admin_screen.dart';
 
 /// شاشة الحساب المشتركة بين الراكب والسائق، وفيها مبدل اللغة.
 class AccountScreen extends StatelessWidget {
@@ -28,6 +33,44 @@ class AccountScreen extends StatelessWidget {
               subtitle: Text(l10n.roleLabel(roleName)),
             ),
           ),
+          if (FirebaseBootstrap.ready)
+            StreamBuilder<bool>(
+              stream: AdminService().watchIsAdmin(),
+              builder: (context, snapshot) {
+                if (snapshot.data != true) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Card(
+                    color: AppColors.navy,
+                    child: ListTile(
+                      leading: const Icon(
+                        Icons.admin_panel_settings,
+                        color: AppColors.yellow,
+                      ),
+                      title: Text(
+                        'لوحة الإدارة',
+                        style: AppType.section.copyWith(color: Colors.white),
+                      ),
+                      subtitle: Text(
+                        'اعتماد السائقين ومتابعة الرحلات',
+                        style: AppType.caption.copyWith(color: Colors.white70),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_left,
+                        color: Colors.white,
+                      ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminScreen(),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           const SizedBox(height: 16),
           Card(
             child: Padding(
@@ -80,6 +123,16 @@ class AccountScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (FirebaseBootstrap.ready) ...[
+            const SizedBox(height: 16),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.logout, color: AppColors.danger),
+                title: const Text('تسجيل الخروج'),
+                onTap: () => AuthService().signOut(),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Text(
             l10n.versionLabel,
