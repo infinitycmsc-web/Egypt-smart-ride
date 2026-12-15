@@ -1,0 +1,32 @@
+{
+  "name": "sync-source",
+  "on": {
+    "push": null,
+    "workflow_dispatch": null
+  },
+  "permissions": {
+    "contents": "write"
+  },
+  "concurrency": {
+    "group": "sync-source",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "sync": {
+      "runs-on": "ubuntu-latest",
+      "steps": [
+        {
+          "uses": "actions/checkout@v4"
+        },
+        {
+          "name": "Unpack source archive",
+          "run": "set -euo pipefail\narchive=$(ls *source_*.zip 2>/dev/null | head -1 || true)\nif [ -z \"$archive\" ]; then echo 'no source archive present, nothing to do'; exit 0; fi\necho \"using $archive\"\nrm -rf /tmp/unpacked && mkdir -p /tmp/unpacked\nunzip -q -o \"$archive\" -d /tmp/unpacked\ntest -d /tmp/unpacked/egypt-smart-ride\ncp -a /tmp/unpacked/egypt-smart-ride/. .\nrm -f *source_*.zip\n"
+        },
+        {
+          "name": "Commit source",
+          "run": "set -euo pipefail\ngit config user.name smartride-bot\ngit config user.email smartride-bot@users.noreply.github.com\ngit add -A\nif git diff --cached --quiet; then echo 'nothing to commit'; exit 0; fi\ngit commit -m 'chore: sync source from uploaded archive'\ngit push\n"
+        }
+      ]
+    }
+  }
+}
