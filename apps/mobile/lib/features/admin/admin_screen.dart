@@ -208,12 +208,43 @@ class _DriversQueue extends StatelessWidget {
                     _row('اللوحة', driver.plate),
                     _row('رخصة القيادة', driver.licenseNumber),
                     _row('الرقم القومي', driver.nationalId),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _photo(
+                            context,
+                            label: 'رخصة القيادة',
+                            url: driver.licensePhotoUrl,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: _photo(
+                            context,
+                            label: 'صورة العربية',
+                            url: driver.carPhotoUrl,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (!driver.hasBothPhotos)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: Text(
+                          'الصور ناقصة، مينفعش نعتمد قبل ما تكتمل.',
+                          style: AppType.caption
+                              .copyWith(color: AppColors.danger),
+                        ),
+                      ),
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [
                         Expanded(
                           child: FilledButton(
-                            onPressed: busy ? null : () => onDecide(driver, true),
+                            onPressed: busy || !driver.hasBothPhotos
+                                ? null
+                                : () => onDecide(driver, true),
                             child: Text(busy ? '...' : 'اعتماد'),
                           ),
                         ),
@@ -238,6 +269,52 @@ class _DriversQueue extends StatelessWidget {
           },
         );
       },
+    );
+  }
+
+  /// صورة المستند، وتفتح بالحجم الكامل لما تتضغط.
+  Widget _photo(
+    BuildContext context, {
+    required String label,
+    required String? url,
+  }) {
+    final hasPhoto = url?.isNotEmpty ?? false;
+    return InkWell(
+      onTap: hasPhoto
+          ? () => showDialog<void>(
+                context: context,
+                builder: (_) => Dialog(
+                  child: InteractiveViewer(
+                    child: Image.network(url!, fit: BoxFit.contain),
+                  ),
+                ),
+              )
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: hasPhoto
+                  ? Image.network(url!, fit: BoxFit.cover)
+                  : Container(
+                      color: AppColors.surfaceMuted,
+                      child: const Icon(
+                        Icons.image_not_supported_outlined,
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            label,
+            style: AppType.caption.copyWith(color: AppColors.inkMuted),
+          ),
+        ],
+      ),
     );
   }
 

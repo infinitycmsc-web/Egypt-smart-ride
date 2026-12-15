@@ -1,10 +1,16 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../core/cloudinary_config.dart';
 import '../../core/design_system.dart';
+import '../../data/cloudinary_uploader.dart';
 import '../../data/firebase_bootstrap.dart';
 import '../../data/firestore_ride_service.dart';
 
-/// مستندات السائق: تترفع لـFirestore، وتفضل الحالة pending لحد اعتماد الإدارة.
+/// مستندات السائق: بيانات + صورتين إلزاميتين (الرخصة والعربية).
+/// الصور تترفع على Cloudinary، والاعتماد بيتقفل لحد ما الصورتين موجودين.
 class DriverDocumentsScreen extends StatefulWidget {
   const DriverDocumentsScreen({super.key});
 
@@ -14,11 +20,19 @@ class DriverDocumentsScreen extends StatefulWidget {
 
 class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
   final FirestoreRideService _service = FirestoreRideService();
+  final CloudinaryUploader _uploader = const CloudinaryUploader();
+  final ImagePicker _picker = ImagePicker();
+
   final _name = TextEditingController();
   final _vehicle = TextEditingController();
   final _plate = TextEditingController();
   final _license = TextEditingController();
   final _nationalId = TextEditingController();
+
+  String? _licensePhotoUrl;
+  String? _carPhotoUrl;
+  bool _uploadingLicense = false;
+  bool _uploadingCar = false;
   bool _saving = false;
   String? _error;
 
@@ -32,7 +46,59 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto({required bool isLicense}) async {
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 80,
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isLicense) {
+        _uploadingLicense = true;
+      } else {
+        _uploadingCar = true;
+      }
+      _error = null;
+    });
+    try {
+      final url = await _uploader.uploadImage(
+        file: File(picked.path),
+        publicIdPrefix: isLicense ? 'license' : 'car',
+      );
+      if (!mounted) return;
+      setState(() {
+        if (isLicense) {
+          _licensePhotoUrl = url;
+        } else {
+          _carPhotoUrl = url;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = 'مقدرناش نرفع الصورة. جرب تاني.');
+      debugPrint('cloudinary upload failed: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          if (isLicense) {
+            _uploadingLicense = false;
+          } else {
+            _uploadingCar = false;
+          }
+        });
+      }
+    }
+  }
+
+  bool get _photosReady =>
+      (_licensePhotoUrl?.isNotEmpty ?? false) && (_carPhotoUrl?.isNotEmpty ?? false);
+
   Future<void> _submit() async {
+    if (!_photosReady) {
+      setState(() => _error = 'لازم صورة الرخصة وصورة العربية قبل الإرسال.');
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -44,14 +110,17 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
         plate: _plate.text.trim(),
         licenseNumber: _license.text.trim(),
         nationalId: _nationalId.text.trim(),
+        licensePhotoUrl: _licensePhotoUrl!,
+        carPhotoUrl: _carPhotoUrl!,
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('اترفعت. مستني اعتماد الإدارة.')),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اترفعت. مستني اعتماد الإدارة.')),
+      );
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (!mounted) return;
+      setState(() => _error = 'مقدرناش نحفظ المستندات. جرب تاني.');
+      debugPrint('submit documents failed: $error');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -66,6 +135,8 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
         builder: (context, snapshot) {
           final profile = snapshot.data;
           final status = profile?['status'] as String?;
+          final savedLicense = profile?['licensePhotoUrl'] as String?;
+          final savedCar = profile?['carPhotoUrl'] as String?;
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.md),
             children: [
@@ -113,6 +184,36 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
                 _field(_plate, 'رقم اللوحة'),
                 _field(_license, 'رقم رخصة القيادة'),
                 _field(_nationalId, 'الرقم القومي'),
+                const SizedBox(height: AppSpacing.md),
+                _photoTile(
+                  title: 'صورة رخصة القيادة',
+                  url: _licensePhotoUrl ?? savedLicense,
+                  uploading: _uploadingLicense,
+                  onPick: () => _pickPhoto(isLicense: true),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _photoTile(
+                  title: 'صورة العربية',
+                  url: _carPhotoUrl ?? savedCar,
+                  uploading: _uploadingCar,
+                  onPick: () => _pickPhoto(isLicense: false),
+                ),
+                if (!_photosReady && (_licensePhotoUrl == null || _carPhotoUrl == null))
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Text(
+                      _missingMessage(savedLicense, savedCar),
+                      style: AppType.caption.copyWith(color: AppColors.danger),
+                    ),
+                  ),
+                if (!CloudinaryConfig.isConfigured)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Text(
+                      'رفع الصور محتاج إعداد Cloudinary.',
+                      style: AppType.caption.copyWith(color: AppColors.inkMuted),
+                    ),
+                  ),
                 if (_error != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -122,13 +223,59 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
                 ],
                 const SizedBox(height: AppSpacing.md),
                 FilledButton(
-                  onPressed: _saving ? null : _submit,
+                  onPressed: _saving || !_photosReady ? null : _submit,
                   child: Text(_saving ? '...' : 'ارفع المستندات'),
                 ),
               ],
             ],
           );
         },
+      ),
+    );
+  }
+
+  String _missingMessage(String? savedLicense, String? savedCar) {
+    final licenseMissing =
+        (_licensePhotoUrl ?? savedLicense)?.isNotEmpty != true;
+    final carMissing = (_carPhotoUrl ?? savedCar)?.isNotEmpty != true;
+    if (licenseMissing && carMissing) {
+      return 'ناقص: صورة الرخصة وصورة العربية.';
+    }
+    if (licenseMissing) return 'ناقص: صورة رخصة القيادة.';
+    if (carMissing) return 'ناقص: صورة العربية.';
+    return '';
+  }
+
+  Widget _photoTile({
+    required String title,
+    required String? url,
+    required bool uploading,
+    required VoidCallback onPick,
+  }) {
+    final hasPhoto = url?.isNotEmpty ?? false;
+    return Card(
+      child: ListTile(
+        leading: hasPhoto
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(url!, width: 48, height: 48, fit: BoxFit.cover),
+              )
+            : const Icon(Icons.add_a_photo_outlined, color: AppColors.navy),
+        title: Text(title, style: AppType.body.copyWith(color: AppColors.ink)),
+        subtitle: Text(
+          uploading
+              ? 'بيرفع...'
+              : hasPhoto
+                  ? 'تم الرفع'
+                  : 'ناقصة',
+          style: AppType.caption.copyWith(
+            color: hasPhoto ? AppColors.success : AppColors.danger,
+          ),
+        ),
+        trailing: TextButton(
+          onPressed: uploading ? null : onPick,
+          child: Text(hasPhoto ? 'تغيير' : 'اختيار'),
+        ),
       ),
     );
   }

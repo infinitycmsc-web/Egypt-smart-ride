@@ -241,6 +241,8 @@ class FirestoreRideService {
     required String plate,
     required String licenseNumber,
     required String nationalId,
+    required String licensePhotoUrl,
+    required String carPhotoUrl,
   }) async {
     final id = uid;
     if (id == null) throw StateError('يلزم تسجيل الدخول');
@@ -252,6 +254,8 @@ class FirestoreRideService {
       'nationalId': nationalId,
       'phone': _auth.currentUser?.phoneNumber ?? '',
       'email': _auth.currentUser?.email ?? '',
+      'licensePhotoUrl': licensePhotoUrl,
+      'carPhotoUrl': carPhotoUrl,
       'status': 'pending',
       'isOnline': false,
       'rating': 5,

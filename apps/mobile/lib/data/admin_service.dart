@@ -16,6 +16,8 @@ class DriverApplication {
     required this.licenseNumber,
     required this.nationalId,
     required this.status,
+    this.licensePhotoUrl,
+    this.carPhotoUrl,
     this.submittedAt,
   });
 
@@ -28,7 +30,13 @@ class DriverApplication {
   final String licenseNumber;
   final String nationalId;
   final String status;
+  final String? licensePhotoUrl;
+  final String? carPhotoUrl;
   final DateTime? submittedAt;
+
+  bool get hasBothPhotos =>
+      (licensePhotoUrl?.isNotEmpty ?? false) &&
+      (carPhotoUrl?.isNotEmpty ?? false);
 
   factory DriverApplication.fromDoc(
       DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -43,6 +51,8 @@ class DriverApplication {
       licenseNumber: (data['licenseNumber'] as String?) ?? '',
       nationalId: (data['nationalId'] as String?) ?? '',
       status: (data['status'] as String?) ?? 'pending',
+      licensePhotoUrl: data['licensePhotoUrl'] as String?,
+      carPhotoUrl: data['carPhotoUrl'] as String?,
       submittedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
     );
   }

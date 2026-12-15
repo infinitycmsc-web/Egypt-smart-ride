@@ -43,7 +43,13 @@ service cloud.firestore {
         request.resource.data.status == 'pending';
       allow update: if isSelf(uid) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating']);
-      allow update, delete: if isAdmin();
+      // الاعتماد مسموح للأدمن فقط، وبشرط وجود صورتي الرخصة والعربية.
+      allow update: if isAdmin() && (
+        request.resource.data.status != 'approved' ||
+        (request.resource.data.get('licensePhotoUrl', '') != '' &&
+         request.resource.data.get('carPhotoUrl', '') != '')
+      );
+      allow delete: if isAdmin();
     }
 
     match /rides/{rideId} {
