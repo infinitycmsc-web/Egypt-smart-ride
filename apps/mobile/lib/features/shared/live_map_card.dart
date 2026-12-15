@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../core/mapbox_config.dart';
+import '../../core/map_config.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'placeholder_map.dart';
+import 'provider_map.dart';
 
 /// خريطة حقيقية تعرض موقع المستخدم الحالي، وتتراجع إلى وسط القاهرة
 /// إذا لم يُسمح بالوصول إلى الموقع.
@@ -21,7 +21,7 @@ class LiveMapCard extends StatefulWidget {
 class _LiveMapCardState extends State<LiveMapCard> {
   static const LatLng _cairoFallback = LatLng(30.0444, 31.2357);
 
-  final MapController _controller = MapController();
+  final ProviderMapController _controller = ProviderMapController();
   LatLng? _position;
   bool _locating = true;
 
@@ -29,12 +29,6 @@ class _LiveMapCardState extends State<LiveMapCard> {
   void initState() {
     super.initState();
     _locate();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
   }
 
   Future<void> _locate() async {
@@ -83,7 +77,7 @@ class _LiveMapCardState extends State<LiveMapCard> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
-    if (!MapboxConfig.hasToken) {
+    if (!MapConfig.hasMapAccess) {
       return PlaceholderMap(height: widget.height, caption: l10n.mapTokenMissing);
     }
 
@@ -95,42 +89,19 @@ class _LiveMapCardState extends State<LiveMapCard> {
         height: widget.height,
         child: Stack(
           children: [
-            FlutterMap(
-              mapController: _controller,
-              options: MapOptions(initialCenter: center, initialZoom: 14),
-              children: [
-                TileLayer(
-                  urlTemplate: MapboxConfig.rasterTiles(),
-                  userAgentPackageName: 'com.smartride.eg.rider',
-                  maxZoom: 19,
-                ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: center,
-                      width: 44,
-                      height: 44,
-                      child: Icon(
-                        Icons.my_location,
-                        size: 28,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
+            ProviderMap(
+              controller: _controller,
+              center: center,
+              zoom: 14,
+              showUserLocation: true,
+              pins: [
+                MapPin(
+                  point: center,
+                  icon: Icons.my_location,
+                  color: theme.colorScheme.primary,
+                  googleHue: BitmapHue.pickup,
                 ),
               ],
-            ),
-            Positioned(
-              left: 8,
-              bottom: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                color: Colors.white70,
-                child: const Text(
-                  '© Mapbox © OpenStreetMap',
-                  style: TextStyle(fontSize: 10, color: Colors.black87),
-                ),
-              ),
             ),
             Positioned(
               right: 8,

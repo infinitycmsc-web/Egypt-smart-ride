@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../core/money.dart';
+import '../../data/current_location.dart';
 import '../../data/repositories.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/place.dart';
 import '../../models/route_info.dart';
 import '../../models/trip_quote.dart';
 import '../shared/placeholder_map.dart';
+import '../shared/provider_map.dart';
 import 'destination_picker_screen.dart';
 import 'rider_tracking_screen.dart';
 
@@ -19,12 +21,24 @@ class RiderRequestScreen extends StatefulWidget {
 }
 
 class _RiderRequestScreenState extends State<RiderRequestScreen> {
-  /// نقطة انطلاق تجريبية في القاهرة حتى نضيف تحديد الموقع الحقيقي.
-  static const Place _pickup = Place(
-    label: 'نقطة الانطلاق',
-    lat: 30.0444,
-    lng: 31.2357,
-  );
+  /// نقطة الانطلاق: موقع المستخدم الحالي، ووسط القاهرة إن لم يُسمح به.
+  Place _pickup = cairoCenter;
+
+  final ProviderMapController _mapController = ProviderMapController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPickup();
+  }
+
+  Future<void> _loadPickup() async {
+    final place = await currentPlace();
+    if (!mounted || place == null) {
+      return;
+    }
+    setState(() => _pickup = place);
+  }
 
   DestinationSelection? _selection;
   TripQuote? _quote;
@@ -34,7 +48,7 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
   Future<void> _pickDestination() async {
     final selection = await Navigator.of(context).push<DestinationSelection>(
       MaterialPageRoute<DestinationSelection>(
-        builder: (_) => const DestinationPickerScreen(pickup: _pickup),
+        builder: (_) => DestinationPickerScreen(pickup: _pickup),
       ),
     );
     if (selection == null || !mounted) {
@@ -93,7 +107,35 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          PlaceholderMap(height: 160, caption: l10n.mapRoute),
+          if (selection == null)
+            PlaceholderMap(height: 160, caption: l10n.mapRoute)
+          else
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                height: 200,
+                child: ProviderMap(
+                  controller: _mapController,
+                  center: pointOf(_pickup),
+                  zoom: 13,
+                  route: selection.route,
+                  pins: [
+                    MapPin(
+                      point: pointOf(_pickup),
+                      icon: Icons.my_location,
+                      color: theme.colorScheme.primary,
+                      googleHue: BitmapHue.pickup,
+                    ),
+                    MapPin(
+                      point: pointOf(selection.destination),
+                      icon: Icons.place,
+                      color: theme.colorScheme.error,
+                      googleHue: BitmapHue.destination,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const SizedBox(height: 16),
           Card(
             child: Column(
@@ -101,7 +143,7 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
                 ListTile(
                   leading: const Icon(Icons.my_location),
                   title: Text(l10n.pickup),
-                  subtitle: Text(l10n.pickupDemo),
+                  subtitle: Text(_pickup.label),
                 ),
                 const Divider(height: 1),
                 ListTile(

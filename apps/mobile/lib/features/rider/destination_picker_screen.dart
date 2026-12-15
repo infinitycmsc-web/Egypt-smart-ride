@@ -1,24 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../core/mapbox_config.dart';
-import '../../data/mapbox_client.dart';
+import '../../core/map_config.dart';
+import '../../data/map_service.dart';
+import '../../data/map_service_factory.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/place.dart';
 import '../../models/route_info.dart';
+import '../shared/provider_map.dart';
 
 /// اختيار الوجهة على خريطة حقيقية: بحث عن مكان أو ضغطة على الخريطة،
 /// ثم رسم المسار وحساب المسافة والزمن.
+///
+/// الخريطة نفسها تأتي من [ProviderMap]، وخدمات البحث والمسار من
+/// [MapService]، فيعمل نفس الشاشة مع Mapbox أو Google.
 class DestinationPickerScreen extends StatefulWidget {
   const DestinationPickerScreen({
     super.key,
     required this.pickup,
-    this.client,
+    this.service,
   });
 
   final Place pickup;
-  final MapboxClient? client;
+  final MapService? service;
 
   @override
   State<DestinationPickerScreen> createState() =>
@@ -26,8 +30,8 @@ class DestinationPickerScreen extends StatefulWidget {
 }
 
 class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
-  late final MapboxClient _client = widget.client ?? MapboxClient();
-  final MapController _mapController = MapController();
+  late final MapService _service = widget.service ?? buildMapService();
+  final ProviderMapController _mapController = ProviderMapController();
   final TextEditingController _searchController = TextEditingController();
 
   LatLng? _destination;
@@ -38,13 +42,11 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
   bool _routing = false;
   bool _failed = false;
 
-  LatLng get _pickupPoint =>
-      LatLng(widget.pickup.lat, widget.pickup.lng);
+  LatLng get _pickupPoint => LatLng(widget.pickup.lat, widget.pickup.lng);
 
   @override
   void dispose() {
     _searchController.dispose();
-    _mapController.dispose();
     super.dispose();
   }
 
@@ -57,8 +59,10 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
       _failed = false;
     });
     try {
-      final results =
-          await _client.searchPlaces(query.trim(), near: _pickupPoint);
+      final results = await _service.searchPlaces(
+        query.trim(),
+        near: _pickupPoint,
+      );
       if (!mounted) {
         return;
       }
@@ -78,18 +82,32 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
     }
   }
 
-  Future<void> _select(LatLng point, String label) async {
+  Future<void> _select(LatLng point, String? label) async {
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _destination = point;
-      _destinationLabel = label;
+      _destinationLabel = label ?? l10n.destination;
       _results = const <PlaceSuggestion>[];
       _routing = true;
       _failed = false;
       _route = null;
     });
     _mapController.move(point, 14);
+
+    if (label == null) {
+      // ضغطة على الخريطة: نطلب عنوانا مقروءا للنقطة المختارة.
+      try {
+        final address = await _service.reverseGeocode(point);
+        if (mounted && address != null && address.isNotEmpty) {
+          setState(() => _destinationLabel = address);
+        }
+      } catch (_) {
+        // الاسم الافتراضي يكفي؛ المسار هو المهم.
+      }
+    }
+
     try {
-      final route = await _client.route(_pickupPoint, point);
+      final route = await _service.route(_pickupPoint, point);
       if (!mounted) {
         return;
       }
@@ -131,7 +149,7 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
-    if (!MapboxConfig.hasToken) {
+    if (!MapConfig.hasMapAccess) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.pickOnMap)),
         body: Center(
@@ -150,48 +168,26 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
       appBar: AppBar(title: Text(l10n.pickOnMap)),
       body: Stack(
         children: [
-          FlutterMap(
-            mapController: _mapController,
-            options: MapOptions(
-              initialCenter: _pickupPoint,
-              initialZoom: 12.5,
-              onTap: (tapPosition, point) =>
-                  _select(point, l10n.destination),
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: MapboxConfig.rasterTiles(),
-                maxZoom: 19,
-                userAgentPackageName: 'com.smartride.eg.rider',
+          ProviderMap(
+            controller: _mapController,
+            center: _pickupPoint,
+            zoom: 12.5,
+            onTap: (point) => _select(point, null),
+            route: route,
+            pins: [
+              MapPin(
+                point: _pickupPoint,
+                icon: Icons.my_location,
+                color: theme.colorScheme.primary,
+                googleHue: BitmapHue.pickup,
               ),
-              if (route != null)
-                PolylineLayer(
-                  polylines: [
-                    Polyline(
-                      points: route.points,
-                      strokeWidth: 5,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ],
+              if (destination != null)
+                MapPin(
+                  point: destination,
+                  icon: Icons.place,
+                  color: theme.colorScheme.error,
+                  googleHue: BitmapHue.destination,
                 ),
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: _pickupPoint,
-                    width: 40,
-                    height: 40,
-                    child: Icon(Icons.my_location,
-                        color: theme.colorScheme.primary),
-                  ),
-                  if (destination != null)
-                    Marker(
-                      point: destination,
-                      width: 40,
-                      height: 40,
-                      child: Icon(Icons.place, color: theme.colorScheme.error),
-                    ),
-                ],
-              ),
             ],
           ),
           Positioned(
@@ -255,18 +251,6 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
           ),
           Positioned(
             left: 12,
-            bottom: 150,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              color: Colors.white70,
-              child: const Text(
-                '© Mapbox © OpenStreetMap',
-                style: TextStyle(fontSize: 10, color: Colors.black87),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 12,
             right: 12,
             bottom: 16,
             child: Card(
@@ -289,12 +273,24 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
                         ],
                       )
                     else if (route != null)
-                      Text(
-                        l10n.routeSummary(
-                          route.distanceKm.toStringAsFixed(1),
-                          route.durationMinutes.toString(),
-                        ),
-                        style: theme.textTheme.titleMedium,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _destinationLabel ?? l10n.destination,
+                            style: theme.textTheme.bodyMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.routeSummary(
+                              route.distanceKm.toStringAsFixed(1),
+                              route.durationMinutes.toString(),
+                            ),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ],
                       )
                     else
                       Text(
@@ -303,8 +299,7 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
                       ),
                     const SizedBox(height: 12),
                     FilledButton(
-                      onPressed:
-                          route == null || _routing ? null : _confirm,
+                      onPressed: route == null || _routing ? null : _confirm,
                       child: Text(l10n.confirmDestination),
                     ),
                   ],

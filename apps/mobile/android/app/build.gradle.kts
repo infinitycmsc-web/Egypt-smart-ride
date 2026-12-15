@@ -27,6 +27,11 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         manifestPlaceholders["appName"] = "Smart Ride"
+        // مفتاح Google Maps من البيئة أو من خاصية Gradle، وليس من المستودع.
+        val googleMapsKey = System.getenv("GOOGLE_MAPS_KEY")
+            ?: (project.findProperty("GOOGLE_MAPS_KEY") as String?)
+            ?: ""
+        manifestPlaceholders["googleMapsApiKey"] = googleMapsKey
     }
 
     flavorDimensions += "app"
