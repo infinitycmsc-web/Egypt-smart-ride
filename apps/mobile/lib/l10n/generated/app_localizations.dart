@@ -790,6 +790,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Type a place or street name'**
   String get searchPlaceHint;
+
+  /// No description provided for @fareModeFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed fare'**
+  String get fareModeFixed;
+
+  /// No description provided for @fareModeNegotiate.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest your fare'**
+  String get fareModeNegotiate;
+
+  /// No description provided for @systemFare.
+  ///
+  /// In en, this message translates to:
+  /// **'System fare'**
+  String get systemFare;
+
+  /// No description provided for @yourFare.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fare'**
+  String get yourFare;
+
+  /// No description provided for @offerRule.
+  ///
+  /// In en, this message translates to:
+  /// **'The fare cannot be below 60% of the system fare'**
+  String get offerRule;
+
+  /// No description provided for @sendOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Send offer to drivers'**
+  String get sendOffer;
+
+  /// No description provided for @offerSentDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Your offer is demo only: negotiation goes live once drivers are connected.'**
+  String get offerSentDemo;
+
+  /// No description provided for @requestRideCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Request the ride'**
+  String get requestRideCta;
 }
 
 class _AppLocalizationsDelegate

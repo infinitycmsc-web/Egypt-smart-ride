@@ -378,4 +378,29 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get searchPlaceHint => 'اكتب اسم المكان أو الشارع';
+
+  @override
+  String get fareModeFixed => 'سعر ثابت';
+
+  @override
+  String get fareModeNegotiate => 'اقترح سعرك';
+
+  @override
+  String get systemFare => 'السعر المقترح من النظام';
+
+  @override
+  String get yourFare => 'سعرك المقترح';
+
+  @override
+  String get offerRule => 'يجب أن يكون السعر لا يقل عن 60% من السعر المقترح';
+
+  @override
+  String get sendOffer => 'إرسال العرض للسائقين';
+
+  @override
+  String get offerSentDemo =>
+      'عرضك وصل للتجربة فقط: التفاوض يُفعّل بعد ربط الخدمة بالسائقين.';
+
+  @override
+  String get requestRideCta => 'اطلب الرحلة';
 }

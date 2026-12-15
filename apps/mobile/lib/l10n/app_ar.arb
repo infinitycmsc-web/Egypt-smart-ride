@@ -115,5 +115,13 @@
   "noRecentPlaces": "لا توجد أماكن أخيرة بعد",
   "moveMapHint": "حرّك الخريطة لاختيار الموقع",
   "useThisAddress": "تأكيد الموقع",
-  "searchPlaceHint": "اكتب اسم المكان أو الشارع"
+  "searchPlaceHint": "اكتب اسم المكان أو الشارع",
+  "fareModeFixed": "سعر ثابت",
+  "fareModeNegotiate": "اقترح سعرك",
+  "systemFare": "السعر المقترح من النظام",
+  "yourFare": "سعرك المقترح",
+  "offerRule": "يجب أن يكون السعر لا يقل عن 60% من السعر المقترح",
+  "sendOffer": "إرسال العرض للسائقين",
+  "offerSentDemo": "عرضك وصل للتجربة فقط: التفاوض يُفعّل بعد ربط الخدمة بالسائقين.",
+  "requestRideCta": "اطلب الرحلة"
 }

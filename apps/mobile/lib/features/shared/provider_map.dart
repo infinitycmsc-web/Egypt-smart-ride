@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
@@ -15,29 +13,45 @@ class ProviderMapController {
   gmaps.GoogleMapController? _google;
 
   void attachMapbox(MapController controller) => _mapbox = controller;
+
   void attachGoogle(gmaps.GoogleMapController controller) => _google = controller;
 
   void move(LatLng point, double zoom) {
     _mapbox?.move(point, zoom);
-    _google?.animateCamera(gmaps.CameraUpdate.newLatLngZoom(
-      gmaps.LatLng(point.latitude, point.longitude), zoom));
+    _google?.animateCamera(
+      gmaps.CameraUpdate.newLatLngZoom(
+        gmaps.LatLng(point.latitude, point.longitude),
+        zoom,
+      ),
+    );
   }
 }
 
+/// ألوان دبابيس Google (hue) المستخدمة في الشاشات.
 class BitmapHue {
   const BitmapHue._();
+
   static const double pickup = 210;
   static const double destination = 0;
 }
 
+/// علامة على الخريطة.
 class MapPin {
-  const MapPin({required this.point, required this.icon, required this.color, this.googleHue = 210});
+  const MapPin({
+    required this.point,
+    required this.icon,
+    required this.color,
+    this.googleHue = 210,
+  });
+
   final LatLng point;
   final IconData icon;
   final Color color;
   final double googleHue;
 }
 
+/// خريطة واحدة تخدم المزوّدين: Mapbox (بلاطات نقطية داخل FlutterMap)
+/// أو Google (google_maps_flutter). الشاشات ترسم هذه الودجت فقط.
 class ProviderMap extends StatefulWidget {
   const ProviderMap({
     super.key,
@@ -59,8 +73,13 @@ class ProviderMap extends StatefulWidget {
   final List<MapPin> pins;
   final RouteInfo? route;
   final ValueChanged<LatLng>? onTap;
+
+  /// يُنادى بعد توقف الكاميرا (سحب الخريطة أو تحريكها).
   final ValueChanged<LatLng>? onCameraIdle;
+
+  /// دبوس ثابت في منتصف الشاشة، يُستخدم لاختيار نقطة بسحب الخريطة.
   final Widget? centerPin;
+
   final bool showUserLocation;
   final bool showAttribution;
 
@@ -72,7 +91,6 @@ class _ProviderMapState extends State<ProviderMap> {
   final MapController _mapboxController = MapController();
   gmaps.GoogleMapController? _googleController;
   LatLng? _lastGoogleCenter;
-  Timer? _cameraIdleTimer;
 
   @override
   void initState() {
@@ -82,33 +100,28 @@ class _ProviderMapState extends State<ProviderMap> {
 
   @override
   void dispose() {
-    _cameraIdleTimer?.cancel();
     _mapboxController.dispose();
     super.dispose();
-  }
-
-  void _scheduleCameraIdle(LatLng center) {
-    final handler = widget.onCameraIdle;
-    if (handler == null) return;
-    _cameraIdleTimer?.cancel();
-    _cameraIdleTimer = Timer(const Duration(milliseconds: 350), () {
-      if (mounted) handler(center);
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final map = MapConfig.isGoogle ? _buildGoogle(theme) : _buildMapbox(theme);
-    return Stack(children: [
+
+    final overlays = <Widget>[
       map,
       if (MapConfig.isMapbox && widget.showAttribution)
         Positioned(
-          left: 8, bottom: 8,
+          left: 8,
+          bottom: 8,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             color: Colors.white70,
-            child: const Text('© Mapbox © OpenStreetMap', style: TextStyle(fontSize: 10, color: Colors.black87)),
+            child: const Text(
+              '© Mapbox © OpenStreetMap',
+              style: TextStyle(fontSize: 10, color: Colors.black87),
+            ),
           ),
         ),
       if (widget.centerPin != null)
@@ -116,11 +129,16 @@ class _ProviderMapState extends State<ProviderMap> {
           child: IgnorePointer(
             child: Align(
               alignment: Alignment.center,
-              child: Padding(padding: const EdgeInsets.only(bottom: 24), child: widget.centerPin),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: widget.centerPin,
+              ),
             ),
           ),
         ),
-    ]);
+    ];
+
+    return Stack(children: overlays);
   }
 
   Widget _buildMapbox(ThemeData theme) {
@@ -131,7 +149,10 @@ class _ProviderMapState extends State<ProviderMap> {
         initialZoom: widget.zoom,
         onTap: widget.onTap == null ? null : (_, point) => widget.onTap!(point),
         onPositionChanged: (camera, hasGesture) {
-          if (hasGesture) _scheduleCameraIdle(camera.center);
+          final handler = widget.onCameraIdle;
+          if (handler != null && hasGesture) {
+            handler(camera.center);
+          }
         },
       ),
       children: [
@@ -139,37 +160,54 @@ class _ProviderMapState extends State<ProviderMap> {
           urlTemplate: MapboxConfig.rasterTiles(),
           maxZoom: 19,
           userAgentPackageName: 'com.smartride.eg.rider',
-          errorTileCallback: (tile, error, stackTrace) {
-            debugPrint('Map tile load failed: $error');
-          },
         ),
         if (widget.route != null)
-          PolylineLayer(polylines: [Polyline(
-            points: widget.route!.points,
-            strokeWidth: 5,
-            color: theme.colorScheme.primary,
-          )]),
-        MarkerLayer(markers: [
-          for (final pin in widget.pins)
-            Marker(point: pin.point, width: 44, height: 44,
-              child: Icon(pin.icon, size: 28, color: pin.color)),
-        ]),
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: widget.route!.points,
+                strokeWidth: 5,
+                color: theme.colorScheme.primary,
+              ),
+            ],
+          ),
+        MarkerLayer(
+          markers: [
+            for (final pin in widget.pins)
+              Marker(
+                point: pin.point,
+                width: 44,
+                height: 44,
+                child: Icon(pin.icon, size: 28, color: pin.color),
+              ),
+          ],
+        ),
       ],
     );
   }
 
   Widget _buildGoogle(ThemeData theme) {
     return gmaps.GoogleMap(
-      initialCameraPosition: gmaps.CameraPosition(target: _toGoogle(widget.center), zoom: widget.zoom),
+      initialCameraPosition: gmaps.CameraPosition(
+        target: _toGoogle(widget.center),
+        zoom: widget.zoom,
+      ),
       onMapCreated: (controller) {
         _googleController = controller;
         widget.controller.attachGoogle(controller);
       },
-      onTap: widget.onTap == null ? null : (point) => widget.onTap!(_fromGoogle(point)),
-      onCameraMove: (position) => _lastGoogleCenter = _fromGoogle(position.target),
+      onTap: widget.onTap == null
+          ? null
+          : (point) => widget.onTap!(_fromGoogle(point)),
+      onCameraMove: (position) {
+        _lastGoogleCenter = _fromGoogle(position.target);
+      },
       onCameraIdle: () {
+        final handler = widget.onCameraIdle;
         final center = _lastGoogleCenter;
-        if (center != null) _scheduleCameraIdle(center);
+        if (handler != null && center != null) {
+          handler(center);
+        }
       },
       myLocationEnabled: widget.showUserLocation,
       myLocationButtonEnabled: false,
@@ -179,22 +217,29 @@ class _ProviderMapState extends State<ProviderMap> {
       markers: {
         for (final pin in widget.pins)
           gmaps.Marker(
-            markerId: gmaps.MarkerId('${pin.point.latitude},${pin.point.longitude},${pin.googleHue}'),
+            markerId: gmaps.MarkerId(
+              '${pin.point.latitude},${pin.point.longitude},${pin.googleHue}',
+            ),
             position: _toGoogle(pin.point),
             icon: gmaps.BitmapDescriptor.defaultMarkerWithHue(pin.googleHue),
           ),
       },
-      polylines: widget.route == null ? const <gmaps.Polyline>{} : {
-        gmaps.Polyline(
-          polylineId: const gmaps.PolylineId('route'),
-          points: widget.route!.points.map(_toGoogle).toList(),
-          width: 5,
-          color: theme.colorScheme.primary,
-        ),
-      },
+      polylines: widget.route == null
+          ? const <gmaps.Polyline>{}
+          : {
+              gmaps.Polyline(
+                polylineId: const gmaps.PolylineId('route'),
+                points: widget.route!.points.map(_toGoogle).toList(),
+                width: 5,
+                color: theme.colorScheme.primary,
+              ),
+            },
     );
   }
 
-  static gmaps.LatLng _toGoogle(LatLng point) => gmaps.LatLng(point.latitude, point.longitude);
-  static LatLng _fromGoogle(gmaps.LatLng point) => LatLng(point.latitude, point.longitude);
+  static gmaps.LatLng _toGoogle(LatLng point) =>
+      gmaps.LatLng(point.latitude, point.longitude);
+
+  static LatLng _fromGoogle(gmaps.LatLng point) =>
+      LatLng(point.latitude, point.longitude);
 }

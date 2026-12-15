@@ -7,9 +7,11 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../models/place.dart';
 import '../../models/route_info.dart';
 import '../../models/trip_quote.dart';
+import '../../core/design_system.dart';
 import '../shared/placeholder_map.dart';
 import '../shared/provider_map.dart';
 import 'destination_picker_screen.dart';
+import 'negotiation_sheet.dart';
 import 'rider_tracking_screen.dart';
 
 /// شاشة طلب الرحلة: نقطة الانطلاق، ثم الوجهة من الخريطة، ثم عرض السعر.
@@ -39,6 +41,8 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
     }
     setState(() => _pickup = place);
   }
+
+  bool _negotiate = false;
 
   DestinationSelection? _selection;
   TripQuote? _quote;
@@ -169,17 +173,29 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(l10n.estimatedFare,
                             style: theme.textTheme.titleMedium),
-                        Text(
-                          Money.formatEgp(quote.fareEgp),
-                          style: theme.textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.bold),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.directions_car_filled,
+                              size: 22,
+                              color: AppColors.navy,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              Money.formatEgp(quote.fareEgp),
+                              style: AppType.fare.copyWith(
+                                color: AppColors.navy,
+                                fontSize: 28,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -188,6 +204,26 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
                       quote.distanceKm.toStringAsFixed(1),
                       quote.durationMinutes.toString(),
                     )),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ChoiceChip(
+                            label: Text(l10n.fareModeFixed),
+                            selected: !_negotiate,
+                            onSelected: (_) => setState(() => _negotiate = false),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: Text(l10n.fareModeNegotiate),
+                            selected: _negotiate,
+                            onSelected: (_) => setState(() => _negotiate = true),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     Text(l10n.pricingFixed, style: theme.textTheme.bodySmall),
                   ],
@@ -201,10 +237,20 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
               icon: const Icon(Icons.map_outlined),
               label: Text(l10n.pickOnMap),
             )
+          else if (_negotiate && quote != null)
+            FilledButton(
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: false,
+                builder: (_) => NegotiationSheet(quote: quote),
+              ),
+              child: Text(l10n.fareModeNegotiate),
+            )
           else
             FilledButton(
               onPressed: quote == null || _submitting ? null : _confirm,
-              child: Text(_submitting ? l10n.sending : l10n.confirmRide),
+              child: Text(_submitting ? l10n.sending : l10n.requestRideCta),
             ),
           const SizedBox(height: 12),
           Text(

@@ -382,4 +382,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchPlaceHint => 'Type a place or street name';
+
+  @override
+  String get fareModeFixed => 'Fixed fare';
+
+  @override
+  String get fareModeNegotiate => 'Suggest your fare';
+
+  @override
+  String get systemFare => 'System fare';
+
+  @override
+  String get yourFare => 'Your fare';
+
+  @override
+  String get offerRule => 'The fare cannot be below 60% of the system fare';
+
+  @override
+  String get sendOffer => 'Send offer to drivers';
+
+  @override
+  String get offerSentDemo =>
+      'Your offer is demo only: negotiation goes live once drivers are connected.';
+
+  @override
+  String get requestRideCta => 'Request the ride';
 }

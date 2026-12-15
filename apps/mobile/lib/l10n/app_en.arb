@@ -176,5 +176,13 @@
   "noRecentPlaces": "No recent places yet",
   "moveMapHint": "Move the map to choose a spot",
   "useThisAddress": "Confirm this location",
-  "searchPlaceHint": "Type a place or street name"
+  "searchPlaceHint": "Type a place or street name",
+  "fareModeFixed": "Fixed fare",
+  "fareModeNegotiate": "Suggest your fare",
+  "systemFare": "System fare",
+  "yourFare": "Your fare",
+  "offerRule": "The fare cannot be below 60% of the system fare",
+  "sendOffer": "Send offer to drivers",
+  "offerSentDemo": "Your offer is demo only: negotiation goes live once drivers are connected.",
+  "requestRideCta": "Request the ride"
 }
