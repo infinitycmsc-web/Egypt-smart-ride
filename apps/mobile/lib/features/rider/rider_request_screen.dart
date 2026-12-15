@@ -9,7 +9,6 @@ import '../../models/place.dart';
 import '../../models/route_info.dart';
 import '../../models/trip_quote.dart';
 import '../../core/design_system.dart';
-import '../shared/placeholder_map.dart';
 import '../shared/provider_map.dart';
 import 'destination_picker_screen.dart';
 import 'negotiation_sheet.dart';
@@ -117,35 +116,34 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (selection == null)
-            PlaceholderMap(height: 160, caption: l10n.mapRoute)
-          else
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: SizedBox(
-                height: 200,
-                child: ProviderMap(
-                  controller: _mapController,
-                  center: pointOf(_pickup),
-                  zoom: 13,
-                  route: selection.route,
-                  pins: [
-                    MapPin(
-                      point: pointOf(_pickup),
-                      icon: Icons.my_location,
-                      color: theme.colorScheme.primary,
-                      googleHue: BitmapHue.pickup,
-                    ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              height: 220,
+              child: ProviderMap(
+                controller: _mapController,
+                center: pointOf(_pickup),
+                zoom: selection == null ? 15 : 13,
+                route: selection?.route,
+                showUserLocation: true,
+                pins: [
+                  MapPin(
+                    point: pointOf(_pickup),
+                    icon: Icons.my_location,
+                    color: theme.colorScheme.primary,
+                    googleHue: BitmapHue.pickup,
+                  ),
+                  if (selection != null)
                     MapPin(
                       point: pointOf(selection.destination),
                       icon: Icons.place,
                       color: theme.colorScheme.error,
                       googleHue: BitmapHue.destination,
                     ),
-                  ],
-                ),
+                ],
               ),
             ),
+          ),
           const SizedBox(height: 16),
           Card(
             child: Column(

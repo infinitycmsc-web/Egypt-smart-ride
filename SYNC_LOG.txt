@@ -1,5 +1,5 @@
-archive=source_login.zip
-Archive:  source_login.zip
+archive=source_map.zip
+Archive:  source_map.zip
    creating: /tmp/unpacked/egypt-smart-ride/
    creating: /tmp/unpacked/egypt-smart-ride/infra/
   inflating: /tmp/unpacked/egypt-smart-ride/infra/docker-compose.yml  
@@ -245,10 +245,10 @@ unzip exit=0
 cp exit=0
 == after
 total 68
-drwxr-xr-x 8 runner runner  4096 Dec 15 23:26 .
-drwxr-xr-x 3 runner runner  4096 Dec 15 23:26 ..
-drwxr-xr-x 7 runner runner  4096 Dec 15 23:26 .git
-drwxr-xr-x 3 runner runner  4096 Dec 15 23:26 .github
+drwxr-xr-x 8 runner runner  4096 Dec 15 23:31 .
+drwxr-xr-x 3 runner runner  4096 Dec 15 23:31 ..
+drwxr-xr-x 7 runner runner  4096 Dec 15 23:31 .git
+drwxr-xr-x 3 runner runner  4096 Dec 15 23:31 .github
 -rw-r--r-- 1 runner runner   537 Dec 15 22:39 .gitignore
 -rw-r--r-- 1 runner runner  3788 Dec 15 22:39 README.md
 -rw-r--r-- 1 runner runner 25780 Dec 15 22:39 SYNC_LOG.txt
