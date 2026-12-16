@@ -67,8 +67,9 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
   Future<void> _pickPhoto({required bool isLicense}) async {
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
-      maxWidth: 1600,
-      imageQuality: 80,
+      // ضغط أقوى شوية: كل صورة لازم تفضل تحت حد المستند بعد Base64.
+      maxWidth: 1280,
+      imageQuality: 70,
     );
     if (picked == null) return;
     setState(() {
