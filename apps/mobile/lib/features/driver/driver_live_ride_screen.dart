@@ -97,6 +97,29 @@ class _DriverLiveRideScreenState extends State<DriverLiveRideScreen> {
                   ),
                 ),
               ),
+              if (ride.status == RideStatus.cancelled)
+                Card(
+                  color: AppColors.danger.withValues(alpha: 0.1),
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.cancel_outlined,
+                      color: AppColors.danger,
+                    ),
+                    title: Text(
+                      'الراكب لغى الرحلة',
+                      style: AppType.section.copyWith(color: AppColors.danger),
+                    ),
+                    subtitle: Text(
+                      'مش محتاج تعمل حاجة، وترجع للطلبات لما تكون جاهز.',
+                      style: AppType.caption
+                          .copyWith(color: AppColors.inkMuted),
+                    ),
+                    trailing: TextButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      child: const Text('رجوع'),
+                    ),
+                  ),
+                ),
               const SizedBox(height: AppSpacing.lg),
               if (next != null)
                 FilledButton(
