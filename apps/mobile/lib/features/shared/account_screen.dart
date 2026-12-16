@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_config.dart';
@@ -9,7 +10,7 @@ import '../../data/firebase_bootstrap.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../admin/admin_screen.dart';
 
-/// شاشة الحساب المشتركة بين الراكب والسائق، وفيها مبدل اللغة.
+/// شاشة الحساب المشتركة بين الراكب والسائق: الهوية، اللغة، لوحة الإدارة، والخروج.
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key, this.role = AppRole.rider});
 
@@ -24,15 +25,71 @@ class AccountScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.accountTitle)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.md),
         children: [
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-              title: Text(l10n.demoAccount),
-              subtitle: Text(l10n.roleLabel(roleName)),
+          if (FirebaseBootstrap.ready)
+            StreamBuilder<User?>(
+              stream: AuthService().changes,
+              builder: (context, snapshot) {
+                final user = snapshot.data;
+                final identity = user?.email?.isNotEmpty == true
+                    ? user!.email!
+                    : (user?.phoneNumber?.isNotEmpty == true
+                        ? user!.phoneNumber!
+                        : l10n.demoAccount);
+                return Card(
+                  color: AppColors.navy,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 26,
+                          backgroundColor: AppColors.yellow,
+                          child: Icon(
+                            Icons.person,
+                            color: AppColors.navyDark,
+                            size: 30,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                identity,
+                                style: AppType.section
+                                    .copyWith(color: Colors.white),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textDirection: TextDirection.ltr,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.roleLabel(roleName),
+                                style: AppType.caption
+                                    .copyWith(color: Colors.white70),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            )
+          else
+            Card(
+              child: ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(Icons.person_outline),
+                ),
+                title: Text(l10n.demoAccount),
+                subtitle: Text(l10n.roleLabel(roleName)),
+              ),
             ),
-          ),
           if (FirebaseBootstrap.ready)
             StreamBuilder<bool>(
               stream: AdminService().watchIsAdmin(),
@@ -41,9 +98,9 @@ class AccountScreen extends StatelessWidget {
                   return const SizedBox.shrink();
                 }
                 return Padding(
-                  padding: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.only(top: AppSpacing.md),
                   child: Card(
-                    color: AppColors.navy,
+                    color: AppColors.navyLight,
                     child: ListTile(
                       leading: const Icon(
                         Icons.admin_panel_settings,
@@ -71,25 +128,39 @@ class AccountScreen extends StatelessWidget {
                 );
               },
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           Card(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.lg,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.language),
-                      const SizedBox(width: 8),
-                      Text(l10n.language),
+                      const Icon(Icons.language, color: AppColors.navy),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        l10n.language,
+                        style: AppType.section.copyWith(color: AppColors.ink),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   SegmentedButton<String>(
                     segments: [
-                      ButtonSegment(value: 'ar', label: Text(l10n.languageArabic)),
-                      ButtonSegment(value: 'en', label: Text(l10n.languageEnglish)),
+                      ButtonSegment(
+                        value: 'ar',
+                        label: Text(l10n.languageArabic),
+                      ),
+                      ButtonSegment(
+                        value: 'en',
+                        label: Text(l10n.languageEnglish),
+                      ),
                     ],
                     selected: {languageCode},
                     onSelectionChanged: (selection) =>
@@ -99,45 +170,75 @@ class AccountScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           Card(
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.verified_user_outlined),
-                  title: Text(l10n.verifyPhone),
-                  subtitle: Text(l10n.verifyPhoneLater),
+                  leading: const Icon(
+                    Icons.verified_user_outlined,
+                    color: AppColors.navy,
+                  ),
+                  title: Text(
+                    l10n.verifyPhone,
+                    style: AppType.body.copyWith(color: AppColors.ink),
+                  ),
+                  subtitle: Text(
+                    l10n.verifyPhoneLater,
+                    style: AppType.caption.copyWith(color: AppColors.inkMuted),
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.shield_outlined),
-                  title: Text(l10n.privacyPolicy),
-                  subtitle: Text(l10n.privacyPolicyLater),
+                  leading: const Icon(
+                    Icons.shield_outlined,
+                    color: AppColors.navy,
+                  ),
+                  title: Text(
+                    l10n.privacyPolicy,
+                    style: AppType.body.copyWith(color: AppColors.ink),
+                  ),
+                  subtitle: Text(
+                    l10n.privacyPolicyLater,
+                    style: AppType.caption.copyWith(color: AppColors.inkMuted),
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.support_agent),
-                  title: Text(l10n.supportTitle),
-                  subtitle: Text(l10n.supportLater),
+                  leading: const Icon(
+                    Icons.support_agent,
+                    color: AppColors.navy,
+                  ),
+                  title: Text(
+                    l10n.supportTitle,
+                    style: AppType.body.copyWith(color: AppColors.ink),
+                  ),
+                  subtitle: Text(
+                    l10n.supportLater,
+                    style: AppType.caption.copyWith(color: AppColors.inkMuted),
+                  ),
                 ),
               ],
             ),
           ),
           if (FirebaseBootstrap.ready) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.logout, color: AppColors.danger),
-                title: const Text('تسجيل الخروج'),
+                title: Text(
+                  'تسجيل الخروج',
+                  style: AppType.body.copyWith(color: AppColors.danger),
+                ),
                 onTap: () => AuthService().signOut(),
               ),
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             l10n.versionLabel,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: AppType.caption.copyWith(color: AppColors.inkMuted),
           ),
         ],
       ),
