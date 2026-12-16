@@ -23,6 +23,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   bool _online = false;
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // حالة الاستقبال مايصحّش تفضل مفتوحة من تشغيل قديم: نبدأ أوفلاين،
+    // والسائق يفعّلها بنفسه لما يكون جاهز فعلا.
+    if (FirebaseBootstrap.ready) {
+      _service.setDriverOnline(false).catchError((Object error) {
+        debugPrint('reset online failed: $error');
+      });
+    }
+  }
+
   Future<void> _toggleOnline(bool value) async {
     setState(() => _online = value);
     if (!FirebaseBootstrap.ready) return;
