@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/design_system.dart';
@@ -21,6 +23,23 @@ class RiderLiveTrackingScreen extends StatefulWidget {
 class _RiderLiveTrackingScreenState extends State<RiderLiveTrackingScreen> {
   final FirestoreRideService _service = FirestoreRideService();
   bool _cancelling = false;
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    // مؤشر بسيط بيحدّث الشاشة كل 20 ثانية عشان رسالة "مفيش سائق" تظهر
+    // لو الطلب قعد فترة من غير قبول.
+    _ticker = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
 
   Future<void> _cancel() async {
     setState(() => _cancelling = true);
@@ -136,15 +155,26 @@ class _RiderLiveTrackingScreenState extends State<RiderLiveTrackingScreen> {
               else
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.search, color: AppColors.blue),
+                    leading: Icon(
+                      _waitedTooLong(ride) ? Icons.info_outline : Icons.search,
+                      color: _waitedTooLong(ride)
+                          ? AppColors.danger
+                          : AppColors.blue,
+                    ),
                     title: Text(
-                      'بندور على سائق قريب',
+                      _waitedTooLong(ride)
+                          ? 'مفيش سائق قبل الطلب لسه'
+                          : 'بندور على سائق قريب',
                       style: AppType.body,
                     ),
                     subtitle: Text(
-                      'أول سائق يقبل الطلب هتشوف بياناته وعربيته هنا',
+                      _waitedTooLong(ride)
+                          ? 'الطلب لسه مفتوح. لو مش عايز تستنى، الغي الطلب وجرب تاني بعد شوية.'
+                          : 'أول سائق يقبل الطلب هتشوف بياناته وعربيته هنا',
                       style: AppType.caption.copyWith(
-                        color: AppColors.inkMuted,
+                        color: _waitedTooLong(ride)
+                            ? AppColors.danger
+                            : AppColors.inkMuted,
                       ),
                     ),
                   ),
@@ -161,6 +191,15 @@ class _RiderLiveTrackingScreenState extends State<RiderLiveTrackingScreen> {
       ),
     );
   }
+}
+
+/// هل الطلب قعد أكتر من ٣ دقايق من غير قبول؟
+bool _waitedTooLong(LiveRide ride) {
+  final created = ride.createdAt;
+  if (created == null) return false;
+  final waiting = ride.status == RideStatus.searching ||
+      ride.status == RideStatus.offered;
+  return waiting && DateTime.now().difference(created).inMinutes >= 3;
 }
 
 class _Step extends StatelessWidget {
