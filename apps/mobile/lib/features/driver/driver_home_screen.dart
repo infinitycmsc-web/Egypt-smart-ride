@@ -109,6 +109,48 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     ),
                   ),
                 ),
+              if (approved)
+                StreamBuilder<LiveRide?>(
+                  stream: _service.watchActiveRide(asDriver: true),
+                  builder: (context, activeSnapshot) {
+                    final active = activeSnapshot.data;
+                    if (active == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: Card(
+                        color: AppColors.yellow,
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.local_taxi,
+                            color: AppColors.navyDark,
+                          ),
+                          title: Text(
+                            'عندك رحلة شغالة',
+                            style: AppType.section
+                                .copyWith(color: AppColors.navyDark),
+                          ),
+                          subtitle: Text(
+                            active.dropoff.label,
+                            style: AppType.caption
+                                .copyWith(color: AppColors.navyDark),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_left,
+                            color: AppColors.navyDark,
+                          ),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  DriverLiveRideScreen(rideId: active.id),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               const SizedBox(height: AppSpacing.md),
               Card(
                 child: SwitchListTile(
