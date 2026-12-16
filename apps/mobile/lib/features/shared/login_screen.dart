@@ -74,6 +74,41 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _googleSignIn() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _errorDetail = null;
+    });
+    try {
+      await widget.auth.signInWithGoogle();
+    } on GoogleSignInCancelled {
+      // المستخدم قفل نافذة اختيار الحساب: مافيش رسالة، مافيش خطأ.
+    } on GoogleSignInFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.isDeveloperError
+            ? 'الدخول بجوجل مش متاح على النسخة دي دلوقتي (DEVELOPER_ERROR). جرب بالبريد، وهنراجع إعداد الشهادة.'
+            : 'مقدرناش نكمل بحساب جوجل. جرب تاني.';
+        _errorDetail = 'google: ${error.code} ${error.message}'.trim();
+      });
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = _arabicAuthError(error);
+        _errorDetail = '${error.code}: ${error.message ?? ''}'.trim();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'حصلت مشكلة في الدخول بجوجل. جرب تاني.';
+        _errorDetail = error.toString();
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _resetPassword() async {
     final email = _email.text.trim();
     if (email.isEmpty) {
@@ -196,6 +231,12 @@ class _LoginScreenState extends State<LoginScreen> {
         return 'كود التحقق غير صحيح.';
       case 'missing-password':
         return 'اكتب كلمة المرور.';
+      case 'account-exists-with-different-credential':
+        return 'الإيميل ده مسجل عندنا بكلمة مرور. سجّل دخول بالبريد وكلمة المرور، وبعدها اربط جوجل من الحساب.';
+      case 'credential-already-in-use':
+        return 'حساب جوجل ده مربوط بحساب تاني. سجّل دخول بالحساب الأصلي واربطه من هناك.';
+      case 'provider-already-linked':
+        return 'جوجل مربوط بالحساب ده بالفعل.';
       default:
         return 'حصلت مشكلة في تسجيل الدخول. جرب تاني بعد شوية.';
     }
@@ -325,6 +366,32 @@ class _LoginScreenState extends State<LoginScreen> {
                                     : (_isSignUp ? 'إنشاء الحساب' : 'دخول'),
                               ),
                       ),
+                      if (!_phoneMode) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            const Expanded(child: Divider()),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm),
+                              child: Text(
+                                'أو',
+                                style: AppType.caption
+                                    .copyWith(color: AppColors.inkMuted),
+                              ),
+                            ),
+                            const Expanded(child: Divider()),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : _googleSignIn,
+                          icon: const Icon(Icons.g_mobiledata, size: 28),
+                          label: Text(
+                            _isSignUp ? 'إنشاء حساب بجوجل' : 'المتابعة بجوجل',
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.sm),
                       if (!_phoneMode)
                         TextButton(

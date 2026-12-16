@@ -1,4 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 /// الدخول والتسجيل.
 ///
@@ -27,6 +29,44 @@ class AuthService {
       password: password,
     );
     return credential.user!;
+  }
+
+  /// الدخول بحساب جوجل.
+  ///
+  /// لو الإيميل ده عنده حساب بكلمة مرور، بنحاول نربط الحسابين بدل ما نفشل:
+  /// لو المستخدم داخل بالفعل، الربط مباشر. لو مش داخل، بنرجّع خطأ عربي يوضح
+  /// إنه يسجل دخول بالبريد الأول وبعدها يقدر يربط جوجل.
+  Future<User> signInWithGoogle() async {
+    final GoogleSignInAccount? account;
+    try {
+      account = await GoogleSignIn(scopes: const ['email']).signIn();
+    } on PlatformException catch (error) {
+      throw GoogleSignInFailure(error.code, error.message ?? '');
+    }
+    if (account == null) throw const GoogleSignInCancelled();
+    final auth = await account.authentication;
+    final credential = GoogleAuthProvider.credential(
+      idToken: auth.idToken,
+      accessToken: auth.accessToken,
+    );
+
+    // لو فيه مستخدم داخل بالفعل: نربط بدل ما نعمل حساب تاني.
+    final current = _auth.currentUser;
+    if (current != null) {
+      try {
+        final linked = await current.linkWithCredential(credential);
+        return linked.user!;
+      } on FirebaseAuthException catch (error) {
+        if (error.code == 'provider-already-linked' ||
+            error.code == 'credential-already-in-use') {
+          final result = await _auth.signInWithCredential(credential);
+          return result.user!;
+        }
+        rethrow;
+      }
+    }
+    final result = await _auth.signInWithCredential(credential);
+    return result.user!;
   }
 
   Future<void> sendPasswordReset(String email) =>
@@ -76,4 +116,23 @@ class AuthService {
     final result = await _auth.signInWithCredential(credential);
     return result.user!;
   }
+}
+
+
+/// المستخدم قفل نافذة اختيار حساب جوجل.
+class GoogleSignInCancelled implements Exception {
+  const GoogleSignInCancelled();
+}
+
+/// خطأ من إضافة جوجل نفسها (مش من Firebase)، وأشهره DEVELOPER_ERROR (10).
+class GoogleSignInFailure implements Exception {
+  const GoogleSignInFailure(this.code, this.message);
+
+  final String code;
+  final String message;
+
+  bool get isDeveloperError => code == '10' || code == 'developer_error';
+
+  @override
+  String toString() => 'GoogleSignInFailure($code): $message';
 }

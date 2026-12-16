@@ -296,6 +296,17 @@ class FirestoreRideService {
       'rating': 5,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+    // رقم الرخصة والرقم القومي بيتحفظوا في المستند الخاص فقط، مش العام.
+    await _db
+        .collection(FirebaseConfig.driversCollection)
+        .doc(id)
+        .collection('private')
+        .doc('info')
+        .set({
+      'licenseNumber': licenseNumber,
+      'nationalId': nationalId,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   Stream<String?> watchDriverStatus() {
