@@ -42,6 +42,8 @@ class DriverApplication {
   factory DriverApplication.fromDoc(
     DocumentSnapshot<Map<String, dynamic>> doc, {
     Map<String, dynamic>? privateData,
+    String? licensePhoto,
+    String? carPhoto,
   }) {
     final data = doc.data() ?? const <String, dynamic>{};
     return DriverApplication(
@@ -54,8 +56,8 @@ class DriverApplication {
       licenseNumber: (privateData?['licenseNumber'] as String?) ?? '',
       nationalId: (privateData?['nationalId'] as String?) ?? '',
       status: (data['status'] as String?) ?? 'pending',
-      licensePhoto: privateData?['licensePhoto'] as String?,
-      carPhoto: privateData?['carPhoto'] as String?,
+      licensePhoto: licensePhoto,
+      carPhoto: carPhoto,
       submittedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
     );
   }
@@ -97,14 +99,24 @@ class AdminService {
       final list = <DriverApplication>[];
       for (final doc in snapshot.docs) {
         Map<String, dynamic>? privateData;
+        String? licensePhoto;
+        String? carPhoto;
         try {
-          final privateDoc = await doc.reference
-              .collection('private')
-              .doc('info')
-              .get();
-          privateData = privateDoc.data();
+          final results = await Future.wait([
+            doc.reference.collection('private').doc('info').get(),
+            doc.reference.collection('private').doc('license').get(),
+            doc.reference.collection('private').doc('car').get(),
+          ]);
+          privateData = results[0].data();
+          licensePhoto = results[1].data()?['photo'] as String?;
+          carPhoto = results[2].data()?['photo'] as String?;
         } catch (_) {}
-        list.add(DriverApplication.fromDoc(doc, privateData: privateData));
+        list.add(DriverApplication.fromDoc(
+          doc,
+          privateData: privateData,
+          licensePhoto: licensePhoto,
+          carPhoto: carPhoto,
+        ));
       }
       list.sort((a, b) => (b.submittedAt ?? DateTime(2000))
           .compareTo(a.submittedAt ?? DateTime(2000)));
