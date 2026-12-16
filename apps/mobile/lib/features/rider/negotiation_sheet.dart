@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/design_system.dart';
+import '../../core/money.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/trip_quote.dart';
 
@@ -62,7 +63,7 @@ class _NegotiationSheetState extends State<NegotiationSheet> {
             style: theme.textTheme.bodySmall,
           ),
           Text(
-            '${widget.quote.fareEgp} ج.م',
+            Money.formatEgp(widget.quote.fareEgp),
             textAlign: TextAlign.center,
             style: AppType.fare.copyWith(color: AppColors.ink),
           ),
@@ -81,7 +82,7 @@ class _NegotiationSheetState extends State<NegotiationSheet> {
               ),
               const SizedBox(width: 16),
               Text(
-                '$_offer',
+                Money.formatEgp(_offer),
                 style: AppType.fare.copyWith(color: AppColors.navy),
               ),
               const SizedBox(width: 16),
@@ -98,10 +99,20 @@ class _NegotiationSheetState extends State<NegotiationSheet> {
               color: AppColors.surfaceMuted,
               borderRadius: BorderRadius.circular(AppSpacing.radiusButton),
             ),
-            child: Text(
-              l10n.offerRule,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
+            child: Column(
+              children: [
+                Text(
+                  l10n.offerRule,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'التفاوض لسه مش موصول بسائقين حقيقيين، العرض ده تجريبي.',
+                  textAlign: TextAlign.center,
+                  style: AppType.caption.copyWith(color: AppColors.inkMuted),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 20),
