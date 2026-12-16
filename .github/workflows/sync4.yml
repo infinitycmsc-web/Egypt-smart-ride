@@ -1,32 +1,48 @@
-{
-  "name": "sync",
-  "on": {
-    "push": null,
-    "workflow_dispatch": null
-  },
-  "permissions": {
-    "contents": "write"
-  },
-  "concurrency": {
-    "group": "sync",
-    "cancel-in-progress": false
-  },
-  "jobs": {
-    "sync": {
-      "runs-on": "ubuntu-latest",
-      "steps": [
-        {
-          "uses": "actions/checkout@v4"
-        },
-        {
-          "name": "Unpack source archive",
-          "run": "set +e\n{\n  rm -f sync.yml sync-source.yml\n  archive=$(ls *source_*.zip 2>/dev/null | head -1)\n  echo \"archive=$archive\"\n  rm -rf /tmp/unpacked && mkdir -p /tmp/unpacked\n  unzip -o \"$archive\" -d /tmp/unpacked\n  echo \"unzip exit=$?\"\n  rm -rf /tmp/unpacked/egypt-smart-ride/.github\n  cp -a /tmp/unpacked/egypt-smart-ride/. .\n  echo \"cp exit=$?\"\n  rm -f *source_*.zip\n  echo '== after'; ls -la\n} > /tmp/synclog 2>&1\ncp /tmp/synclog SYNC_LOG.txt\ncat SYNC_LOG.txt\nexit 0\n"
-        },
-        {
-          "name": "Commit source",
-          "run": "set -euo pipefail\ngit config user.name smartride-bot\ngit config user.email smartride-bot@users.noreply.github.com\ngit checkout -B main\ngit add -A\nif git diff --cached --quiet; then echo 'nothing to commit'; exit 0; fi\ngit commit -m 'chore: sync source from uploaded archive'\ngit push origin main\n"
-        }
-      ]
-    }
-  }
-}
+name: sync
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack source archive
+        run: |
+          set +e
+          {
+            rm -f sync.yml sync-source.yml
+            archive=$(ls *source_*.zip 2>/dev/null | head -1)
+            echo "archive=$archive"
+            rm -rf /tmp/unpacked && mkdir -p /tmp/unpacked
+            unzip -o "$archive" -d /tmp/unpacked
+            echo "unzip exit=$?"
+            rm -rf /tmp/unpacked/egypt-smart-ride/.github
+            cp -a /tmp/unpacked/egypt-smart-ride/. .
+            echo "cp exit=$?"
+            rm -f *source_*.zip
+            echo '== after'; ls -la
+          } > /tmp/synclog 2>&1
+          cp /tmp/synclog SYNC_LOG.txt
+          cat SYNC_LOG.txt
+          exit 0
+      - name: Commit source
+        run: |
+          set -euo pipefail
+          git config user.name smartride-bot
+          git config user.email smartride-bot@users.noreply.github.com
+          git checkout -B main
+          git add -A
+          if git diff --cached --quiet; then echo 'nothing to commit'; exit 0; fi
+          git commit -m 'chore: sync source from uploaded archive'
+          git push origin main
+      - name: Trigger signed build on latest main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run signed.yml --ref main
