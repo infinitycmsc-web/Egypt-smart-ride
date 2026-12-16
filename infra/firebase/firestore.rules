@@ -50,9 +50,12 @@ service cloud.firestore {
       // الاعتماد مسموح للأدمن فقط، وبشرط وجود صورتي الرخصة والعربية.
       allow update: if isAdmin() && (
         request.resource.data.status != 'approved' ||
-        (exists(/databases/$(database)/documents/drivers/$(uid)/private/info) &&
-         get(/databases/$(database)/documents/drivers/$(uid)/private/info)
-           .data.keys().hasAll(['licensePhoto', 'carPhoto']))
+        (exists(/databases/$(database)/documents/drivers/$(uid)/private/license) &&
+         exists(/databases/$(database)/documents/drivers/$(uid)/private/car) &&
+         get(/databases/$(database)/documents/drivers/$(uid)/private/license)
+           .data.keys().hasAll(['photo']) &&
+         get(/databases/$(database)/documents/drivers/$(uid)/private/car)
+           .data.keys().hasAll(['photo']))
       );
       allow delete: if isAdmin();
 
