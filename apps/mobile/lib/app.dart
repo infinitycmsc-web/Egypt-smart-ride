@@ -8,6 +8,7 @@ import 'core/theme.dart';
 import 'data/auth_service.dart';
 import 'data/firebase_bootstrap.dart';
 import 'data/firestore_ride_service.dart';
+import 'data/usage_service.dart';
 import 'features/driver/driver_shell.dart';
 import 'features/rider/rider_shell.dart';
 import 'features/shared/login_screen.dart';
@@ -69,6 +70,7 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   final AuthService _auth = AuthService();
   final FirestoreRideService _service = FirestoreRideService();
+  final UsageService _usage = UsageService();
   String? _profiledFor;
 
   void _ensureProfile(User user) {
@@ -77,6 +79,8 @@ class _AuthGateState extends State<AuthGate> {
     _service.ensureUserProfile(role: widget.role.name).catchError((Object error) {
       debugPrint('ensureUserProfile failed: $error');
     });
+    // عدّاد الفتح: مرة واحدة لكل جلسة بعد تسجيل الدخول.
+    _usage.recordOpen();
   }
 
   @override

@@ -30,3 +30,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/brand/logo_mark.png
+    - assets/brand/logo_full.png

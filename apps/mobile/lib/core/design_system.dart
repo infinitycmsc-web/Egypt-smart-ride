@@ -19,6 +19,9 @@ class AppColors {
   static const Color success = Color(0xFF1E9E6A);
   static const Color danger = Color(0xFFD64545);
   static const Color line = Color(0xFFE3E8F0);
+  /// لون الشعار: تركوازي هادئ يستخدم كلون ثانوي مساعد بجانب الأصفر.
+  static const Color teal = Color(0xFF08BBA8);
+  static const Color coral = Color(0xFFF55E3B);
 }
 
 /// المسافات والزوايا.
@@ -206,35 +209,28 @@ class NavyGradientBackground extends StatelessWidget {
   }
 }
 
-/// شعار التطبيق: سيارة بيضاء داخل دبوس أصفر وأزرق.
+/// شعار التطبيق الحقيقي: مونوجرام SR من ملف الهوية، على خلفية شفافة.
 class SmartRideLogo extends StatelessWidget {
-  const SmartRideLogo({super.key, this.size = 96});
+  const SmartRideLogo({super.key, this.size = 96, this.withWordmark = false});
 
   final double size;
 
+  /// يعرض الاسم الإنجليزي تحت المونوجرام (على خلفية فاتحة فقط، لأن الاسم كحلي).
+  final bool withWordmark;
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size * 1.15,
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          Icon(
-            Icons.location_on,
-            size: size * 1.15,
-            color: AppColors.yellow,
-          ),
-          Positioned(
-            top: size * 0.22,
-            child: Icon(
-              Icons.directions_car_filled,
-              size: size * 0.46,
-              color: AppColors.navyDark,
-            ),
-          ),
-        ],
-      ),
+    if (withWordmark) {
+      return Image.asset(
+        'assets/brand/logo_full.png',
+        height: size,
+        fit: BoxFit.contain,
+      );
+    }
+    return Image.asset(
+      'assets/brand/logo_mark.png',
+      height: size,
+      fit: BoxFit.contain,
     );
   }
 }

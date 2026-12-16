@@ -174,7 +174,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   ),
                   secondary: Icon(
                     _online ? Icons.wifi_tethering : Icons.wifi_tethering_off,
-                    color: _online ? AppColors.success : AppColors.inkMuted,
+                    color: _online ? AppColors.teal : AppColors.inkMuted,
                   ),
                 ),
               ),

@@ -4,6 +4,7 @@ import '../../core/design_system.dart';
 import '../../core/money.dart';
 import '../../data/admin_service.dart';
 import '../../data/firestore_ride_service.dart';
+import '../../data/usage_service.dart';
 import '../../models/ride_status.dart';
 
 /// لوحة الإدارة: اعتماد السائقين ومتابعة الرحلات الجارية.
@@ -67,7 +68,7 @@ class _AdminScreenState extends State<AdminScreen> {
           );
         }
         return DefaultTabController(
-          length: 2,
+          length: 3,
           child: Scaffold(
             appBar: AppBar(
               title: const Text('لوحة الإدارة'),
@@ -77,7 +78,8 @@ class _AdminScreenState extends State<AdminScreen> {
                 unselectedLabelColor: Colors.white70,
                 tabs: [
                   Tab(text: 'اعتماد السائقين'),
-                  Tab(text: 'الرحلات الحالية'),
+                  Tab(text: 'الرحلات'),
+                  Tab(text: 'الزوار'),
                 ],
               ),
             ),
@@ -89,6 +91,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   onDecide: _decide,
                 ),
                 _LiveRides(service: _service),
+                const _UsagePanel(),
               ],
             ),
           ),
@@ -425,4 +428,170 @@ class _LiveRides extends StatelessWidget {
     if (id == null || id.isEmpty) return '—';
     return id.length <= 6 ? id : id.substring(0, 6);
   }
+}
+
+
+/// أرقام الاستخدام: إجمالي المسجلين، فتحات النهاردة، الزوار الفريدين،
+/// وشريط بسيط لآخر سبعة أيام.
+class _UsagePanel extends StatefulWidget {
+  const _UsagePanel();
+
+  @override
+  State<_UsagePanel> createState() => _UsagePanelState();
+}
+
+class _UsagePanelState extends State<_UsagePanel> {
+  final UsageService _usage = UsageService();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<UsageSnapshot>(
+      stream: _usage.watchSummary(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Text(
+                'مقدرناش نقرأ الأرقام: ${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        final data = snapshot.data;
+        if (data == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return ListView(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _metric(
+                    'إجمالي المسجلين',
+                    data.totalUsers.toString(),
+                    AppColors.navy,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _metric(
+                    'فتحات النهاردة',
+                    data.today.opens.toString(),
+                    AppColors.yellowDark,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _metric(
+                    'زوار النهاردة',
+                    data.today.uniqueVisitors.toString(),
+                    AppColors.teal,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'آخر ٧ أيام',
+                      style: AppType.section.copyWith(color: AppColors.ink),
+                    ),
+                    Text(
+                      '${data.weekOpens} فتحة · ${data.weekVisitors} زائر فريد',
+                      style: AppType.caption
+                          .copyWith(color: AppColors.inkMuted),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(
+                      height: 120,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final day in data.days)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      day.opens.toString(),
+                                      style: AppType.caption.copyWith(
+                                        color: AppColors.inkMuted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Container(
+                                      height: 4 +
+                                          (80 *
+                                              (day.opens / data.maxOpens)),
+                                      decoration: BoxDecoration(
+                                        color: day.dayId == data.today.dayId
+                                            ? AppColors.yellow
+                                            : AppColors.navy,
+                                        borderRadius:
+                                            BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      day.shortLabel,
+                                      style: AppType.caption.copyWith(
+                                        color: AppColors.inkMuted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _metric(String label, String value, Color color) => Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.md,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: AppType.title.copyWith(color: color, fontSize: 24),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: AppType.caption.copyWith(color: AppColors.inkMuted),
+              ),
+            ],
+          ),
+        ),
+      );
 }

@@ -258,6 +258,13 @@ class FirestoreRideService {
     final userRef = _db.collection(FirebaseConfig.usersCollection).doc(id);
     final snapshot = await userRef.get();
     if (!snapshot.exists) {
+      // أول مرة للحساب: نزوّد عدّاد المسجلين مرة واحدة.
+      try {
+        await _db.collection('stats').doc('totals').set(
+          {'users': FieldValue.increment(1)},
+          SetOptions(merge: true),
+        );
+      } catch (_) {}
       await userRef.set({
         'role': role,
         'name': name ?? '',

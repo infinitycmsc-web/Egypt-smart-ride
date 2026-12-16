@@ -41,8 +41,12 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if isSelf(uid) &&
         request.resource.data.status == 'pending';
+      // السائق يعدّل بياناته بنفسه، ويقدر يعيد الإرسال (pending) بعد الرفض،
+      // لكنه ما يقدرش يكتب approved أو rejected لنفسه.
       allow update: if isSelf(uid) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating']);
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rating']) &&
+        (request.resource.data.status == resource.data.status ||
+         request.resource.data.status == 'pending');
       // الاعتماد مسموح للأدمن فقط، وبشرط وجود صورتي الرخصة والعربية.
       allow update: if isAdmin() && (
         request.resource.data.status != 'approved' ||
@@ -50,6 +54,30 @@ service cloud.firestore {
          request.resource.data.get('carPhotoUrl', '') != '')
       );
       allow delete: if isAdmin();
+    }
+
+
+    // عدّاد الاستخدام: مستند لكل يوم. أي مستخدم داخل يزوّد الفتحات والزوار
+    // بمقدار واحد فقط، والقراءة للأدمن وحده.
+    match /usage/{day} {
+      allow read: if isAdmin();
+      allow create: if signedIn() && request.resource.data.opens == 1;
+      allow update: if signedIn() &&
+        request.resource.data.opens <= resource.data.opens + 1;
+      allow delete: if isAdmin();
+
+      match /visitors/{visitorId} {
+        allow read: if isAdmin() || isSelf(visitorId);
+        allow create, update: if isSelf(visitorId);
+      }
+    }
+
+    // إجمالي المسجلين: يزيد مرة واحدة مع كل مستخدم جديد.
+    match /stats/{docId} {
+      allow read: if isAdmin();
+      allow create: if signedIn();
+      allow update: if signedIn() &&
+        request.resource.data.users <= resource.data.users + 1;
     }
 
     match /rides/{rideId} {

@@ -159,7 +159,7 @@ class _RiderLiveTrackingScreenState extends State<RiderLiveTrackingScreen> {
                       _waitedTooLong(ride) ? Icons.info_outline : Icons.search,
                       color: _waitedTooLong(ride)
                           ? AppColors.danger
-                          : AppColors.blue,
+                          : AppColors.teal,
                     ),
                     title: Text(
                       _waitedTooLong(ride)

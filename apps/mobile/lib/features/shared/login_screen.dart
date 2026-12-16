@@ -357,6 +357,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? 'الدخول بالبريد الإلكتروني'
                             : 'الدخول برقم الهاتف'),
                       ),
+                      const SizedBox(height: AppSpacing.md),
+                      const Center(
+                        child: SmartRideLogo(size: 52, withWordmark: true),
+                      ),
                     ],
                   ),
                 ),
