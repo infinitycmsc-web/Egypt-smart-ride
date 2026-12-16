@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../core/design_system.dart';
+import '../../core/l10n_labels.dart';
+import '../../data/firebase_bootstrap.dart';
+import '../../data/firestore_ride_service.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../shared/live_map_card.dart';
+import 'rider_live_tracking_screen.dart';
 import 'rider_request_screen.dart';
 
 /// الشاشة الرئيسية للراكب بهوية RideEgypt الكحلية والصفراء.
@@ -37,6 +42,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(child: _buildHeader()),
+            SliverToBoxAdapter(child: _buildActiveRide()),
             SliverToBoxAdapter(child: _buildMapAndSearch()),
             SliverToBoxAdapter(child: _buildShortcuts()),
             SliverToBoxAdapter(child: _buildRideOptions()),
@@ -45,6 +51,70 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// شريط الرحلة الجارية: يرجّعه لمتابعة رحلته لو خرج من الشاشة أو قفل التطبيق.
+  Widget _buildActiveRide() {
+    if (!FirebaseBootstrap.ready) return const SizedBox.shrink();
+    final service = FirestoreRideService();
+    final l10n = AppLocalizations.of(context);
+    return StreamBuilder<LiveRide?>(
+      stream: service.watchActiveRide(asDriver: false),
+      builder: (context, snapshot) {
+        final ride = snapshot.data;
+        if (ride == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: Material(
+            color: AppColors.yellow,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RiderLiveTrackingScreen(rideId: ride.id),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(
+                  children: [
+                    const Icon(Icons.local_taxi, color: AppColors.navyDark),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'عندك رحلة جارية',
+                            style: AppType.section
+                                .copyWith(color: AppColors.navyDark),
+                          ),
+                          Text(
+                            rideStatusLabel(l10n, ride.status),
+                            style: AppType.caption
+                                .copyWith(color: AppColors.navyDark),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      'تابع',
+                      style: AppType.section
+                          .copyWith(color: AppColors.navyDark),
+                    ),
+                    const Icon(
+                      Icons.chevron_left,
+                      color: AppColors.navyDark,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
