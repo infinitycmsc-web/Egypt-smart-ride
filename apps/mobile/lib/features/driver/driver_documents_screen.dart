@@ -156,13 +156,17 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
                         ? 'حسابك معتمد'
                         : status == 'pending'
                             ? 'مستنداتك تحت المراجعة'
-                            : 'ارفع مستنداتك',
+                            : status == 'rejected'
+                                ? 'مستنداتك اترفضت'
+                                : 'ارفع مستنداتك',
                     style: AppType.section.copyWith(color: AppColors.ink),
                   ),
                   subtitle: Text(
                     status == 'approved'
                         ? 'تقدر تفعّل الاستقبال وتستقبل طلبات'
-                        : 'الاعتماد بيتم من لوحة الإدارة',
+                        : status == 'rejected'
+                            ? 'عدّل البيانات أو الصور وارفع تاني، وهترجع للمراجعة'
+                            : 'الاعتماد بيتم من لوحة الإدارة',
                     style: AppType.caption.copyWith(color: AppColors.inkMuted),
                   ),
                 ),
