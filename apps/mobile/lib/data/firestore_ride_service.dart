@@ -213,6 +213,40 @@ class FirestoreRideService {
     });
   }
 
+
+  /// رحلات السائق (المقبولة والمنتهية) لحساب الأرباح.
+  Stream<List<LiveRide>> watchDriverRides() {
+    final id = uid;
+    if (id == null) return Stream.value(const <LiveRide>[]);
+    return _rides
+        .where('driverId', isEqualTo: id)
+        .limit(50)
+        .snapshots()
+        .map((snapshot) {
+      final rides = snapshot.docs.map(LiveRide.fromDoc).toList()
+        ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+            .compareTo(a.createdAt ?? DateTime(2000)));
+      return rides;
+    });
+  }
+
+
+  /// رحلات الراكب السابقة والحالية.
+  Stream<List<LiveRide>> watchRiderRides() {
+    final id = uid;
+    if (id == null) return Stream.value(const <LiveRide>[]);
+    return _rides
+        .where('riderId', isEqualTo: id)
+        .limit(50)
+        .snapshots()
+        .map((snapshot) {
+      final rides = snapshot.docs.map(LiveRide.fromDoc).toList()
+        ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+            .compareTo(a.createdAt ?? DateTime(2000)));
+      return rides;
+    });
+  }
+
   /// تسجيل المستخدم بدوره بعد أول دخول.
   Future<void> ensureUserProfile({
     required String role,
