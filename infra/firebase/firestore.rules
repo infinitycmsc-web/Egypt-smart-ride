@@ -50,10 +50,18 @@ service cloud.firestore {
       // الاعتماد مسموح للأدمن فقط، وبشرط وجود صورتي الرخصة والعربية.
       allow update: if isAdmin() && (
         request.resource.data.status != 'approved' ||
-        (request.resource.data.get('licensePhotoUrl', '') != '' &&
-         request.resource.data.get('carPhotoUrl', '') != '')
+        (exists(/databases/$(database)/documents/drivers/$(uid)/private/info) &&
+         get(/databases/$(database)/documents/drivers/$(uid)/private/info)
+           .data.keys().hasAll(['licensePhoto', 'carPhoto']))
       );
       allow delete: if isAdmin();
+
+      // مستند السائق الخاص: رقم الرخصة والرقم القومي وصور المستندات (Base64).
+      // مافيش أي مستخدم تاني يقدر يقرأه، ومافيش صور بروابط عامة.
+      match /private/{docId} {
+        allow read: if isSelf(uid) || isAdmin();
+        allow write: if isSelf(uid);
+      }
     }
 
 

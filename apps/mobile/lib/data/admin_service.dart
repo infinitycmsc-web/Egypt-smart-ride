@@ -16,8 +16,8 @@ class DriverApplication {
     required this.licenseNumber,
     required this.nationalId,
     required this.status,
-    this.licensePhotoUrl,
-    this.carPhotoUrl,
+    this.licensePhoto,
+    this.carPhoto,
     this.submittedAt,
   });
 
@@ -30,16 +30,19 @@ class DriverApplication {
   final String licenseNumber;
   final String nationalId;
   final String status;
-  final String? licensePhotoUrl;
-  final String? carPhotoUrl;
+  /// الصور بتوصل من المستند الخاص (drivers/{uid}/private/info) كـBase64،
+  /// مافيش أي رابط عام للصورة.
+  final String? licensePhoto;
+  final String? carPhoto;
   final DateTime? submittedAt;
 
   bool get hasBothPhotos =>
-      (licensePhotoUrl?.isNotEmpty ?? false) &&
-      (carPhotoUrl?.isNotEmpty ?? false);
+      (licensePhoto?.isNotEmpty ?? false) && (carPhoto?.isNotEmpty ?? false);
 
   factory DriverApplication.fromDoc(
-      DocumentSnapshot<Map<String, dynamic>> doc) {
+    DocumentSnapshot<Map<String, dynamic>> doc, {
+    Map<String, dynamic>? privateData,
+  }) {
     final data = doc.data() ?? const <String, dynamic>{};
     return DriverApplication(
       id: doc.id,
@@ -48,11 +51,11 @@ class DriverApplication {
       email: (data['email'] as String?) ?? '',
       vehicleModel: (data['vehicleModel'] as String?) ?? '',
       plate: (data['plate'] as String?) ?? '',
-      licenseNumber: (data['licenseNumber'] as String?) ?? '',
-      nationalId: (data['nationalId'] as String?) ?? '',
+      licenseNumber: (privateData?['licenseNumber'] as String?) ?? '',
+      nationalId: (privateData?['nationalId'] as String?) ?? '',
       status: (data['status'] as String?) ?? 'pending',
-      licensePhotoUrl: data['licensePhotoUrl'] as String?,
-      carPhotoUrl: data['carPhotoUrl'] as String?,
+      licensePhoto: privateData?['licensePhoto'] as String?,
+      carPhoto: privateData?['carPhoto'] as String?,
       submittedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
     );
   }
@@ -90,10 +93,21 @@ class AdminService {
         .where('status', isEqualTo: 'pending')
         .limit(50)
         .snapshots()
-        .map((snapshot) {
-      final list = snapshot.docs.map(DriverApplication.fromDoc).toList()
-        ..sort((a, b) => (b.submittedAt ?? DateTime(2000))
-            .compareTo(a.submittedAt ?? DateTime(2000)));
+        .asyncMap((snapshot) async {
+      final list = <DriverApplication>[];
+      for (final doc in snapshot.docs) {
+        Map<String, dynamic>? privateData;
+        try {
+          final privateDoc = await doc.reference
+              .collection('private')
+              .doc('info')
+              .get();
+          privateData = privateDoc.data();
+        } catch (_) {}
+        list.add(DriverApplication.fromDoc(doc, privateData: privateData));
+      }
+      list.sort((a, b) => (b.submittedAt ?? DateTime(2000))
+          .compareTo(a.submittedAt ?? DateTime(2000)));
       return list;
     });
   }

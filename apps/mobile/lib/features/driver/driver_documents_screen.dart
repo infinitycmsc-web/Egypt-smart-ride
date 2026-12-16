@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../core/cloudinary_config.dart';
 import '../../core/design_system.dart';
-import '../../data/cloudinary_uploader.dart';
+import '../../data/driver_document_store.dart';
 import '../../data/firebase_bootstrap.dart';
 import '../../data/firestore_ride_service.dart';
 
 /// مستندات السائق: بيانات + صورتين إلزاميتين (الرخصة والعربية).
-/// الصور تترفع على Cloudinary، والاعتماد بيتقفل لحد ما الصورتين موجودين.
+/// الصور بتتحفظ في مستند خاص مقفول على صاحب الحساب والأدمن، مافيش رابط عام،
+/// والاعتماد بيتقفل لحد ما الصورتين موجودين.
 class DriverDocumentsScreen extends StatefulWidget {
   const DriverDocumentsScreen({super.key});
 
@@ -20,7 +20,7 @@ class DriverDocumentsScreen extends StatefulWidget {
 
 class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
   final FirestoreRideService _service = FirestoreRideService();
-  final CloudinaryUploader _uploader = const CloudinaryUploader();
+  final DriverDocumentStore _documents = DriverDocumentStore();
   final ImagePicker _picker = ImagePicker();
 
   final _name = TextEditingController();
@@ -29,12 +29,30 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
   final _license = TextEditingController();
   final _nationalId = TextEditingController();
 
-  String? _licensePhotoUrl;
-  String? _carPhotoUrl;
+  File? _licenseFile;
+  File? _carFile;
+  bool _licenseSaved = false;
+  bool _carSaved = false;
   bool _uploadingLicense = false;
   bool _uploadingCar = false;
   bool _saving = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedPhotos();
+  }
+
+  Future<void> _loadSavedPhotos() async {
+    if (!FirebaseBootstrap.ready) return;
+    final saved = await _documents.loadOwnPhotos();
+    if (!mounted) return;
+    setState(() {
+      _licenseSaved = (saved.license?.isNotEmpty ?? false);
+      _carSaved = (saved.car?.isNotEmpty ?? false);
+    });
+  }
 
   @override
   void dispose() {
@@ -62,22 +80,24 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
       _error = null;
     });
     try {
-      final url = await _uploader.uploadImage(
+      await _documents.savePhoto(
+        isLicense: isLicense,
         file: File(picked.path),
-        publicIdPrefix: isLicense ? 'license' : 'car',
       );
       if (!mounted) return;
       setState(() {
         if (isLicense) {
-          _licensePhotoUrl = url;
+          _licenseFile = File(picked.path);
+          _licenseSaved = true;
         } else {
-          _carPhotoUrl = url;
+          _carFile = File(picked.path);
+          _carSaved = true;
         }
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'مقدرناش نرفع الصورة. جرب تاني.');
-      debugPrint('cloudinary upload failed: $error');
+      setState(() => _error = 'مقدرناش نحفظ الصورة. جرب تاني.');
+      debugPrint('document photo save failed: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -91,8 +111,7 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
     }
   }
 
-  bool get _photosReady =>
-      (_licensePhotoUrl?.isNotEmpty ?? false) && (_carPhotoUrl?.isNotEmpty ?? false);
+  bool get _photosReady => _licenseSaved && _carSaved;
 
   Future<void> _submit() async {
     if (!_photosReady) {
@@ -110,8 +129,6 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
         plate: _plate.text.trim(),
         licenseNumber: _license.text.trim(),
         nationalId: _nationalId.text.trim(),
-        licensePhotoUrl: _licensePhotoUrl!,
-        carPhotoUrl: _carPhotoUrl!,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -135,8 +152,7 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
         builder: (context, snapshot) {
           final profile = snapshot.data;
           final status = profile?['status'] as String?;
-          final savedLicense = profile?['licensePhotoUrl'] as String?;
-          final savedCar = profile?['carPhotoUrl'] as String?;
+
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.md),
             children: [
@@ -191,31 +207,25 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
                 const SizedBox(height: AppSpacing.md),
                 _photoTile(
                   title: 'صورة رخصة القيادة',
-                  url: _licensePhotoUrl ?? savedLicense,
+                  saved: _licenseSaved,
+                  file: _licenseFile,
                   uploading: _uploadingLicense,
                   onPick: () => _pickPhoto(isLicense: true),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 _photoTile(
                   title: 'صورة العربية',
-                  url: _carPhotoUrl ?? savedCar,
+                  saved: _carSaved,
+                  file: _carFile,
                   uploading: _uploadingCar,
                   onPick: () => _pickPhoto(isLicense: false),
                 ),
-                if (!_photosReady && (_licensePhotoUrl == null || _carPhotoUrl == null))
+                if (!_photosReady)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.sm),
                     child: Text(
-                      _missingMessage(savedLicense, savedCar),
+                      _missingMessage(),
                       style: AppType.caption.copyWith(color: AppColors.danger),
-                    ),
-                  ),
-                if (!CloudinaryConfig.isConfigured)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.sm),
-                    child: Text(
-                      'رفع الصور محتاج إعداد Cloudinary.',
-                      style: AppType.caption.copyWith(color: AppColors.inkMuted),
                     ),
                   ),
                 if (_error != null) ...[
@@ -238,10 +248,9 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
     );
   }
 
-  String _missingMessage(String? savedLicense, String? savedCar) {
-    final licenseMissing =
-        (_licensePhotoUrl ?? savedLicense)?.isNotEmpty != true;
-    final carMissing = (_carPhotoUrl ?? savedCar)?.isNotEmpty != true;
+  String _missingMessage() {
+    final licenseMissing = !_licenseSaved;
+    final carMissing = !_carSaved;
     if (licenseMissing && carMissing) {
       return 'ناقص: صورة الرخصة وصورة العربية.';
     }
@@ -252,17 +261,21 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
 
   Widget _photoTile({
     required String title,
-    required String? url,
+    required bool saved,
+    required File? file,
     required bool uploading,
     required VoidCallback onPick,
   }) {
-    final hasPhoto = url?.isNotEmpty ?? false;
+    final hasPhoto = saved;
     return Card(
       child: ListTile(
         leading: hasPhoto
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.network(url!, width: 48, height: 48, fit: BoxFit.cover),
+                child: file != null
+                    ? Image.file(file, width: 48, height: 48, fit: BoxFit.cover)
+                    : const Icon(Icons.verified_user_outlined,
+                        color: AppColors.success),
               )
             : const Icon(Icons.add_a_photo_outlined, color: AppColors.navy),
         title: Text(title, style: AppType.body.copyWith(color: AppColors.ink)),

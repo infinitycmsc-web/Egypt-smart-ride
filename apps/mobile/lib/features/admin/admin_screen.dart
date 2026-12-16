@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/design_system.dart';
 import '../../core/money.dart';
 import '../../data/admin_service.dart';
+import '../../data/driver_document_store.dart';
 import '../../data/firestore_ride_service.dart';
 import '../../data/usage_service.dart';
 import '../../models/ride_status.dart';
@@ -218,7 +219,7 @@ class _DriversQueue extends StatelessWidget {
                           child: _photo(
                             context,
                             label: 'رخصة القيادة',
-                            url: driver.licensePhotoUrl,
+                            base64Data: driver.licensePhoto,
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -226,7 +227,7 @@ class _DriversQueue extends StatelessWidget {
                           child: _photo(
                             context,
                             label: 'صورة العربية',
-                            url: driver.carPhotoUrl,
+                            base64Data: driver.carPhoto,
                           ),
                         ),
                       ],
@@ -279,16 +280,17 @@ class _DriversQueue extends StatelessWidget {
   Widget _photo(
     BuildContext context, {
     required String label,
-    required String? url,
+    required String? base64Data,
   }) {
-    final hasPhoto = url?.isNotEmpty ?? false;
+    final bytes = DriverDocumentStore.decode(base64Data);
+    final hasPhoto = bytes != null;
     return InkWell(
       onTap: hasPhoto
           ? () => showDialog<void>(
                 context: context,
                 builder: (_) => Dialog(
                   child: InteractiveViewer(
-                    child: Image.network(url!, fit: BoxFit.contain),
+                    child: Image.memory(bytes!, fit: BoxFit.contain),
                   ),
                 ),
               )
@@ -301,7 +303,7 @@ class _DriversQueue extends StatelessWidget {
             child: AspectRatio(
               aspectRatio: 4 / 3,
               child: hasPhoto
-                  ? Image.network(url!, fit: BoxFit.cover)
+                  ? Image.memory(bytes!, fit: BoxFit.cover)
                   : Container(
                       color: AppColors.surfaceMuted,
                       child: const Icon(
