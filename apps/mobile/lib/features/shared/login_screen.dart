@@ -358,9 +358,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             : 'الدخول برقم الهاتف'),
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      const Center(
-                        child: SmartRideLogo(size: 52, withWordmark: true),
-                      ),
+                      // المونوجرام وحده: الاسم الإنجليزي بيتقري صغير على الموبايل،
+                      // فسايبينه للأيقونة والمتجر، وهنا الشعار نفسه بحجم واضح.
+                      const Center(child: SmartRideLogo(size: 60)),
+                      const SizedBox(height: AppSpacing.xs),
                     ],
                   ),
                 ),
