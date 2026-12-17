@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/app_config.dart';
 import '../../core/design_system.dart';
@@ -21,6 +22,11 @@ class AccountScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final languageCode = Localizations.localeOf(context).languageCode;
     final roleName = role == AppRole.rider ? l10n.roleRider : l10n.roleDriver;
+    final signedInPhone =
+        FirebaseBootstrap.ready ? (AuthService().currentUser?.phoneNumber ?? '') : '';
+    final phoneLabel = signedInPhone.isEmpty
+        ? 'مش مربوط — الدخول برقم الهاتف من شاشة الدخول'
+        : signedInPhone;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.accountTitle)),
@@ -180,13 +186,15 @@ class AccountScreen extends StatelessWidget {
                     color: AppColors.navy,
                   ),
                   title: Text(
-                    l10n.verifyPhone,
+                    'رقم الهاتف',
                     style: AppType.body.copyWith(color: AppColors.ink),
                   ),
                   subtitle: Text(
-                    l10n.verifyPhoneLater,
+                    phoneLabel,
+                    textDirection: TextDirection.rtl,
                     style: AppType.caption.copyWith(color: AppColors.inkMuted),
                   ),
+                  onTap: () => _showPhoneInfo(context, phoneLabel),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -195,13 +203,14 @@ class AccountScreen extends StatelessWidget {
                     color: AppColors.navy,
                   ),
                   title: Text(
-                    l10n.privacyPolicy,
+                    'سياسة الخصوصية',
                     style: AppType.body.copyWith(color: AppColors.ink),
                   ),
                   subtitle: Text(
-                    l10n.privacyPolicyLater,
+                    'اقرأ اللي بنحفظه ومين يشوفه',
                     style: AppType.caption.copyWith(color: AppColors.inkMuted),
                   ),
+                  onTap: () => _showPrivacy(context),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -210,13 +219,15 @@ class AccountScreen extends StatelessWidget {
                     color: AppColors.navy,
                   ),
                   title: Text(
-                    l10n.supportTitle,
+                    'الدعم',
                     style: AppType.body.copyWith(color: AppColors.ink),
                   ),
                   subtitle: Text(
-                    l10n.supportLater,
+                    supportEmail,
+                    textDirection: TextDirection.ltr,
                     style: AppType.caption.copyWith(color: AppColors.inkMuted),
                   ),
+                  onTap: () => _copySupport(context),
                 ),
               ],
             ),
@@ -244,4 +255,73 @@ class AccountScreen extends StatelessWidget {
       ),
     );
   }
+
+  static const String supportEmail = 'infinitycmsc@gmail.com';
+
+  void _showPhoneInfo(BuildContext context, String phoneLabel) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('رقم الهاتف'),
+        content: Text(
+          phoneLabel.startsWith('مش مربوط')
+              ? 'الدخول برقم الهاتف متاح من شاشة الدخول: سجّل خروج، وبعدها اختار '
+                  '«الدخول برقم الهاتف» واكتب رقمك.\n\n'
+                  'لو التطبيق متثبت يدويًا (مش من Play) ممكن جوجل تطلب تحقق '
+                  'Play Integrity، وساعتها التحقق بالهاتف مش هيكمل. أرقام '
+                  'الاختبار في المشروع بتشتغل من غير التحقق ده.'
+              : 'الرقم المسجل على الحساب: $phoneLabel',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('تمام'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPrivacy(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('سياسة الخصوصية'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'بنجمع إيه:'
+            '\n• البريد الإلكتروني أو رقم الهاتف اللي بتسجل بيه.'
+            '\n• بيانات الرحلات: نقطة الانطلاق والوصول، السعر، وحالة الرحلة.'
+            '\n• لو سايق: الاسم، نوع العربية، اللوحة، رقم الرخصة والرقم القومي، '
+            'وصورتي الرخصة والعربية.'
+            '\n\nفين بتتحفظ: كلها في Firebase (Google) جوه مشروع Smart Ride EG. '
+            'صور المستندات بتتحفظ في مستندات خاصة، يقراها صاحب الحساب والإدارة بس، '
+            'ومالهاش روابط عامة على الإنترنت.'
+            '\n\nمين يشوفها: انت، والإدارة للاعتماد والدعم. الرحلات يشوفها طرفا '
+            'الرحلة بس.'
+            '\n\nمش بنبيع بياناتك ولا بنشاركها مع طرف تالت.'
+            '\n\nحذف الحساب والبيانات: ابعت من بريدك المسجل على '
+            'infinitycmsc@gmail.com ونمسح بياناتك.'
+            '\n\nآخر تحديث: ديسمبر ٢٠٢٦.',
+            style: TextStyle(height: 1.6),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('تمام'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _copySupport(BuildContext context) async {
+    await Clipboard.setData(const ClipboardData(text: supportEmail));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('اتنسخ إيميل الدعم: $supportEmail')),
+    );
+  }
+
 }
