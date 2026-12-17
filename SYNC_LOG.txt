@@ -5,14 +5,14 @@ cp: cannot stat '/tmp/unpacked/egypt-smart-ride/.': No such file or directory
 cp exit=1
 == after
 total 44
-drwxr-xr-x 8 runner runner 4096 Dec 16 19:45 .
-drwxr-xr-x 3 runner runner 4096 Dec 16 19:45 ..
-drwxr-xr-x 7 runner runner 4096 Dec 16 19:45 .git
-drwxr-xr-x 3 runner runner 4096 Dec 16 19:45 .github
--rw-r--r-- 1 runner runner  537 Dec 16 19:45 .gitignore
--rw-r--r-- 1 runner runner 3788 Dec 16 19:45 README.md
--rw-r--r-- 1 runner runner  744 Dec 16 19:45 SYNC_LOG.txt
-drwxr-xr-x 4 runner runner 4096 Dec 16 19:45 apps
-drwxr-xr-x 2 runner runner 4096 Dec 16 19:45 docs
-drwxr-xr-x 4 runner runner 4096 Dec 16 19:45 infra
-drwxr-xr-x 3 runner runner 4096 Dec 16 19:45 services
+drwxr-xr-x 8 runner runner 4096 Dec 17 17:44 .
+drwxr-xr-x 3 runner runner 4096 Dec 17 17:44 ..
+drwxr-xr-x 7 runner runner 4096 Dec 17 17:44 .git
+drwxr-xr-x 3 runner runner 4096 Dec 17 17:44 .github
+-rw-r--r-- 1 runner runner  537 Dec 17 17:44 .gitignore
+-rw-r--r-- 1 runner runner 3788 Dec 17 17:44 README.md
+-rw-r--r-- 1 runner runner  744 Dec 17 17:44 SYNC_LOG.txt
+drwxr-xr-x 4 runner runner 4096 Dec 17 17:44 apps
+drwxr-xr-x 2 runner runner 4096 Dec 17 17:44 docs
+drwxr-xr-x 4 runner runner 4096 Dec 17 17:44 infra
+drwxr-xr-x 3 runner runner 4096 Dec 17 17:44 services
