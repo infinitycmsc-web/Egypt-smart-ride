@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import '../core/firebase_config.dart';
 import '../models/parcel.dart';
@@ -76,19 +77,35 @@ class LiveRide {
 /// كل انتقال في الحالة يكتب من نفّذه ووقته داخل statusHistory.
 class FirestoreRideService {
   FirestoreRideService({FirebaseFirestore? firestore, FirebaseAuth? auth})
-      : _db = firestore ?? FirebaseFirestore.instance,
-        _auth = auth ?? FirebaseAuth.instance;
+      : _injectedDb = firestore,
+        _injectedAuth = auth;
 
-  final FirebaseFirestore _db;
-  final FirebaseAuth _auth;
+  final FirebaseFirestore? _injectedDb;
+  final FirebaseAuth? _injectedAuth;
 
-  String? get uid => _auth.currentUser?.uid;
+  /// لو Firebase مش متهيأ (وضع العرض التجريبي أو التيستات) الخدمة تفضل موجودة
+  /// وترجع فاضي بدل ما ترمي استثناء يكسر الشاشة أول ما تتبني.
+  bool get _ready {
+    if (_injectedDb != null) return true;
+    try {
+      Firebase.app();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  FirebaseFirestore get _db => _injectedDb ?? FirebaseFirestore.instance;
+  FirebaseAuth get _auth => _injectedAuth ?? FirebaseAuth.instance;
+
+  String? get uid => _ready ? _auth.currentUser?.uid : null;
 
   CollectionReference<Map<String, dynamic>> get _rides =>
       _db.collection(FirebaseConfig.ridesCollection);
 
   /// طلبات مفتوحة يراها السائق.
   Stream<List<LiveRide>> watchOpenRides() {
+    if (!_ready) return Stream.value(const <LiveRide>[]);
     // استعلام على حقل واحد حتى لا نحتاج فهرسا مركبا، والترتيب في الكود.
     return _rides
         .where('status', whereIn: [
@@ -124,7 +141,9 @@ class FirestoreRideService {
     });
   }
 
-  Stream<LiveRide?> watchRide(String rideId) => _rides
+  Stream<LiveRide?> watchRide(String rideId) => !_ready
+      ? Stream.value(null)
+      : _rides
       .doc(rideId)
       .snapshots()
       .map((doc) => doc.exists ? LiveRide.fromDoc(doc) : null);
