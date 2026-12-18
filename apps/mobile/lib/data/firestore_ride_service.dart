@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../core/firebase_config.dart';
-import '../models/parcel.dart';
 import '../models/place.dart';
 import '../models/ride_status.dart';
 import 'firestore_ride_repository.dart';
@@ -25,8 +24,8 @@ class LiveRide {
     this.plate,
     this.createdAt,
     this.service = 'ride',
-    this.parcel,
-    this.deliveryCode,
+    this.parcelKind,
+    this.parcelSize,
   });
 
   final String id;
@@ -43,8 +42,10 @@ class LiveRide {
   final String? plate;
   final DateTime? createdAt;
   final String service;
-  final ParcelDetails? parcel;
-  final String? deliveryCode;
+
+  /// نوع الطرد وحجمه: بيانات توصيل عادية، مش بيانات المستلم.
+  final String? parcelKind;
+  final String? parcelSize;
 
   bool get isParcel => service == 'parcel';
 
@@ -67,8 +68,8 @@ class LiveRide {
       plate: data['plate'] as String?,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       service: (data['service'] as String?) ?? 'ride',
-      parcel: ParcelDetails.fromMap(data['parcel']),
-      deliveryCode: data['deliveryCode'] as String?,
+      parcelKind: data['parcelKind'] as String?,
+      parcelSize: data['parcelSize'] as String?,
     );
   }
 }
@@ -102,6 +103,47 @@ class FirestoreRideService {
 
   CollectionReference<Map<String, dynamic>> get _rides =>
       _db.collection(FirebaseConfig.ridesCollection);
+
+  /// تفاصيل الطرد الخاصة (اسم المستلم ورقمه والملاحظات): القواعد بتسمح
+  /// للراكب صاحب الطلب والسائق المسند بس بقراءتها.
+  Stream<Map<String, dynamic>?> watchParcelDetails(String rideId) {
+    if (!_ready) return Stream.value(null);
+    return _db
+        .collection(FirebaseConfig.ridesCollection)
+        .doc(rideId)
+        .collection('private')
+        .doc('details')
+        .snapshots()
+        .map((doc) => doc.data());
+  }
+
+  /// السائق يتحقق من كود التسليم من غير ما يشوفه: القواعد بتقارن الكود اللي
+  /// بيبعته بالكود المخزن، وأي كود غلط بيترفض من السيرفر نفسه.
+  /// بترجع false لو الكود غلط، وترمي أي خطأ تاني.
+  Future<bool> verifyDeliveryCode({
+    required String rideId,
+    required String code,
+  }) async {
+    final id = uid;
+    if (id == null) throw StateError('يلزم تسجيل الدخول');
+    try {
+      await _db
+          .collection(FirebaseConfig.ridesCollection)
+          .doc(rideId)
+          .collection('private')
+          .doc('code')
+          .set(<String, dynamic>{
+        'code': code,
+        'verified': true,
+        'verifiedAt': FieldValue.serverTimestamp(),
+        'verifiedBy': id,
+      }, SetOptions(merge: true));
+      return true;
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') return false;
+      rethrow;
+    }
+  }
 
   /// طلبات مفتوحة يراها السائق.
   Stream<List<LiveRide>> watchOpenRides() {
