@@ -57,6 +57,9 @@ class MockRideRepository implements RideRepository {
     required Place pickup,
     required Place dropoff,
     required TripQuote quote,
+    String service = 'ride',
+    Map<String, dynamic>? parcel,
+    String? deliveryCode,
   }) async {
     _counter += 1;
     final ride = Ride(
