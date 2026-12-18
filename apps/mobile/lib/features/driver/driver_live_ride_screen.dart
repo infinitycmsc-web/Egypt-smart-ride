@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/design_system.dart';
 import '../../core/money.dart';
 import '../../data/firestore_ride_service.dart';
+import '../../models/parcel.dart';
 import '../../models/ride_status.dart';
 
 /// رحلة السائق الحقيقية: يحرك حالتها خطوة بخطوة، وكل خطوة تتسجل في Firestore.
@@ -32,6 +33,44 @@ class _DriverLiveRideScreenState extends State<DriverLiveRideScreen> {
     RideStatus.inProgress: 'وصلت وبدأت الرحلة',
     RideStatus.completed: 'أنهيت الرحلة',
   };
+
+  /// تأكيد تسليم الطرد: السائق يكتب الكود اللي معاه المستلم.
+  Future<void> _confirmDelivery(LiveRide ride) async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('كود التسليم'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          textDirection: TextDirection.ltr,
+          decoration: const InputDecoration(hintText: '٤ أرقام'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('تسليم'),
+          ),
+        ],
+      ),
+    );
+    if (code == null || code.isEmpty) return;
+    if (ride.deliveryCode != null && code != ride.deliveryCode) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('الكود غلط. اتأكد من المستلم.')),
+        );
+      }
+      return;
+    }
+    await _moveTo(RideStatus.completed);
+  }
 
   Future<void> _moveTo(RideStatus next) async {
     setState(() => _busy = true);
@@ -93,6 +132,32 @@ class _DriverLiveRideScreenState extends State<DriverLiveRideScreen> {
                           fontSize: 28,
                         ),
                       ),
+                      if (ride.isParcel && ride.parcel != null) ...[
+                        const Divider(height: 24),
+                        Text(
+                          'طرد · ${ride.parcel!.kind.label('ar')} · '
+                          '${ride.parcel!.size.label('ar')}',
+                          style: AppType.section.copyWith(color: AppColors.navy),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'المستلم: ${ride.parcel!.recipientName}',
+                          style: AppType.body,
+                        ),
+                        Text(
+                          ride.parcel!.recipientPhone,
+                          textDirection: TextDirection.ltr,
+                          style: AppType.body,
+                        ),
+                        if (ride.parcel!.notes.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'ملاحظات: ${ride.parcel!.notes}',
+                            style: AppType.caption
+                                .copyWith(color: AppColors.inkMuted),
+                          ),
+                        ],
+                      ],
                     ],
                   ),
                 ),
@@ -123,8 +188,16 @@ class _DriverLiveRideScreenState extends State<DriverLiveRideScreen> {
               const SizedBox(height: AppSpacing.lg),
               if (next != null)
                 FilledButton(
-                  onPressed: _busy ? null : () => _moveTo(next),
-                  child: Text(_nextLabels[next] ?? 'الخطوة التالية'),
+                  onPressed: _busy
+                      ? null
+                      : (ride.isParcel && next == RideStatus.completed
+                          ? () => _confirmDelivery(ride)
+                          : () => _moveTo(next)),
+                  child: Text(
+                    ride.isParcel && next == RideStatus.completed
+                        ? 'تسليم الطرد للمستلم'
+                        : (_nextLabels[next] ?? 'الخطوة التالية'),
+                  ),
                 ),
               const SizedBox(height: AppSpacing.sm),
               if (!ride.status.isTerminal)
