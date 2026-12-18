@@ -42,6 +42,7 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   Timer? _debounce;
+  Timer? _geoTimer;
 
   Place? _selected;
   RouteInfo? _route;
@@ -75,6 +76,7 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _geoTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -194,8 +196,16 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
     _onCameraIdle(point);
   }
 
-  Future<void> _onCameraIdle(LatLng center) async {
-    if (!_pinMode) {
+  /// سحب الخريطة بيبعت أحداث كتير، فبنستنى يهدى قبل ما نسأل عن العنوان.
+  void _onCameraIdle(LatLng center) {
+    _geoTimer?.cancel();
+    _geoTimer = Timer(const Duration(milliseconds: 400), () {
+      _resolvePoint(center);
+    });
+  }
+
+  Future<void> _resolvePoint(LatLng center) async {
+    if (!mounted || !_pinMode) {
       return;
     }
     setState(() {
