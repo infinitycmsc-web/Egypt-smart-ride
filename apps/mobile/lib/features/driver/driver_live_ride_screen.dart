@@ -45,7 +45,7 @@ class _DriverLiveRideScreenState extends State<DriverLiveRideScreen> {
           controller: controller,
           keyboardType: TextInputType.number,
           textDirection: TextDirection.ltr,
-          decoration: const InputDecoration(hintText: '٤ أرقام'),
+          decoration: const InputDecoration(hintText: '٦ أرقام'),
         ),
         actions: [
           TextButton(
@@ -61,7 +61,23 @@ class _DriverLiveRideScreenState extends State<DriverLiveRideScreen> {
       ),
     );
     if (code == null || code.isEmpty) return;
-    if (ride.deliveryCode != null && code != ride.deliveryCode) {
+    setState(() => _busy = true);
+    var ok = false;
+    try {
+      // الكود بيتقارن في قواعد Firestore نفسها؛ السائق ما بيشوفوش أبدا.
+      ok = await _service.verifyDeliveryCode(
+        rideId: ride.id,
+        code: code,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!ok) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('الكود غلط. اتأكد من المستلم.')),
@@ -132,31 +148,58 @@ class _DriverLiveRideScreenState extends State<DriverLiveRideScreen> {
                           fontSize: 28,
                         ),
                       ),
-                      if (ride.isParcel && ride.parcel != null) ...[
+                      if (ride.isParcel) ...[
                         const Divider(height: 24),
                         Text(
-                          'طرد · ${ride.parcel!.kind.label('ar')} · '
-                          '${ride.parcel!.size.label('ar')}',
+                          'طرد · '
+                          '${ParcelKindLabel.fromName(ride.parcelKind).label('ar')}'
+                          ' · '
+                          '${ParcelSizeLabel.fromName(ride.parcelSize).label('ar')}',
                           style: AppType.section.copyWith(color: AppColors.navy),
                         ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'المستلم: ${ride.parcel!.recipientName}',
-                          style: AppType.body,
+                        // اسم المستلم ورقمه في مستند خاص يقراه الراكب
+                        // والسائق المسند بس، مش في مستند الرحلة العام.
+                        StreamBuilder<Map<String, dynamic>?>(
+                          stream: _service.watchParcelDetails(ride.id),
+                          builder: (context, snapshot) {
+                            final details = snapshot.data;
+                            if (details == null) {
+                              return const Padding(
+                                padding: EdgeInsets.only(top: AppSpacing.xs),
+                                child: Text(
+                                  'بيانات المستلم بتتحمّل…',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              );
+                            }
+                            final name =
+                                (details['recipientName'] as String?) ?? '';
+                            final phone =
+                                (details['recipientPhone'] as String?) ?? '';
+                            final notes = (details['notes'] as String?) ?? '';
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: AppSpacing.xs),
+                                Text('المستلم: $name', style: AppType.body),
+                                Text(
+                                  phone,
+                                  textDirection: TextDirection.ltr,
+                                  style: AppType.body,
+                                ),
+                                if (notes.isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
+                                    'ملاحظات: $notes',
+                                    style: AppType.caption.copyWith(
+                                      color: AppColors.inkMuted,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
                         ),
-                        Text(
-                          ride.parcel!.recipientPhone,
-                          textDirection: TextDirection.ltr,
-                          style: AppType.body,
-                        ),
-                        if (ride.parcel!.notes.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            'ملاحظات: ${ride.parcel!.notes}',
-                            style: AppType.caption
-                                .copyWith(color: AppColors.inkMuted),
-                          ),
-                        ],
                       ],
                     ],
                   ),
