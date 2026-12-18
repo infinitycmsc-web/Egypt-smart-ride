@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../core/firebase_config.dart';
+import '../models/parcel.dart';
 import '../models/place.dart';
 import '../models/ride_status.dart';
 import 'firestore_ride_repository.dart';
@@ -22,6 +23,9 @@ class LiveRide {
     this.vehicleModel,
     this.plate,
     this.createdAt,
+    this.service = 'ride',
+    this.parcel,
+    this.deliveryCode,
   });
 
   final String id;
@@ -37,6 +41,11 @@ class LiveRide {
   final String? vehicleModel;
   final String? plate;
   final DateTime? createdAt;
+  final String service;
+  final ParcelDetails? parcel;
+  final String? deliveryCode;
+
+  bool get isParcel => service == 'parcel';
 
   bool get isActive => !status.isTerminal;
 
@@ -56,6 +65,9 @@ class LiveRide {
       vehicleModel: data['vehicleModel'] as String?,
       plate: data['plate'] as String?,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+      service: (data['service'] as String?) ?? 'ride',
+      parcel: ParcelDetails.fromMap(data['parcel']),
+      deliveryCode: data['deliveryCode'] as String?,
     );
   }
 }
