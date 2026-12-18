@@ -18,11 +18,15 @@ class DestinationPickerScreen extends StatefulWidget {
   const DestinationPickerScreen({
     super.key,
     required this.pickup,
+    this.forPickup = false,
     this.service,
     this.store,
   });
 
   final Place pickup;
+
+  /// اختيار نقطة الانطلاق بدل الوجهة: مافيش مسار ولا سعر، النتيجة مكان بس.
+  final bool forPickup;
   final MapService? service;
   final PlaceStore? store;
 
@@ -62,6 +66,9 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
   @override
   void initState() {
     super.initState();
+    // اختيار الانطلاق يبدأ بالدبوس على الخريطة، والوجهة تبدأ بالبحث
+    // والأماكن الأخيرة، وأي لمسة على الخريطة بتحوّل للدبوس في الحالتين.
+    _pinMode = widget.forPickup;
     _loadStoredPlaces();
   }
 
@@ -142,6 +149,17 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
     });
     _searchController.text = place.label;
     _mapController.move(LatLng(place.lat, place.lng), 15);
+    if (widget.forPickup) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _pinPoint = LatLng(place.lat, place.lng);
+        _pinAddress = place.label;
+        _routing = false;
+      });
+      return;
+    }
     try {
       final route = await _service.route(
         _pickupPoint,
@@ -165,6 +183,17 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
     }
   }
 
+  /// أي لمسة على الخريطة: نقرّب على النقطة ونحددها بالدبوس.
+  void _onMapTap(LatLng point) {
+    setState(() {
+      _pinMode = true;
+      _selected = null;
+      _suggestions = const <PlaceSuggestion>[];
+    });
+    _mapController.move(point, 16);
+    _onCameraIdle(point);
+  }
+
   Future<void> _onCameraIdle(LatLng center) async {
     if (!_pinMode) {
       return;
@@ -178,7 +207,8 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
     });
     try {
       final address = await _service.reverseGeocode(center);
-      final route = await _service.route(_pickupPoint, center);
+      final route =
+          widget.forPickup ? null : await _service.route(_pickupPoint, center);
       if (!mounted) {
         return;
       }
@@ -225,10 +255,12 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
 
   Future<void> _confirm() async {
     final route = _route;
-    if (route == null) {
+    if (!widget.forPickup && route == null) {
       return;
     }
-    final label = _selected?.label ?? _pinAddress ?? 'الوجهة';
+    final label = _selected?.label ??
+        _pinAddress ??
+        (widget.forPickup ? 'نقطة الانطلاق' : 'الوجهة');
     final point = _selected != null
         ? LatLng(_selected!.lat, _selected!.lng)
         : _pinPoint;
@@ -250,7 +282,15 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
       return;
     }
     Navigator.of(context).pop(
-      DestinationSelection(destination: place, route: route),
+      DestinationSelection(
+        destination: place,
+        route: route ??
+            const RouteInfo(
+              points: <LatLng>[],
+              distanceKm: 0,
+              durationMinutes: 0,
+            ),
+      ),
     );
   }
 
@@ -280,6 +320,7 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
             controller: _mapController,
             center: _pickupPoint,
             zoom: 13,
+            onTap: _onMapTap,
             onCameraIdle: _onCameraIdle,
             route: _route,
             centerPin: showPin
@@ -340,7 +381,8 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
     AppLocalizations l10n,
     ThemeData theme,
   ) {
-    final hasSelection = _selected != null && _route != null;
+    final hasSelection =
+        _selected != null && (_route != null || widget.forPickup);
 
     return Container(
       decoration: BoxDecoration(
@@ -422,18 +464,22 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 4),
-              Text(
-                l10n.routeSummary(
-                  _route!.distanceKm.toStringAsFixed(1),
-                  _route!.durationMinutes.toString(),
+              if (_route != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  l10n.routeSummary(
+                    _route!.distanceKm.toStringAsFixed(1),
+                    _route!.durationMinutes.toString(),
+                  ),
+                  style: theme.textTheme.bodyMedium,
                 ),
-                style: theme.textTheme.bodyMedium,
-              ),
+              ],
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: _confirm,
-                child: Text(l10n.confirmDestination),
+                child: Text(widget.forPickup
+                    ? l10n.useThisAddress
+                    : l10n.confirmDestination),
               ),
             ] else if (_pinMode) ...[
               Text(
@@ -458,7 +504,10 @@ class _DestinationPickerScreenState extends State<DestinationPickerScreen> {
                 ),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: _route == null ? null : _confirm,
+                onPressed: (_pinPoint == null ||
+                        (!widget.forPickup && _route == null))
+                    ? null
+                    : _confirm,
                 child: Text(l10n.useThisAddress),
               ),
             ] else if (_suggestions.isNotEmpty)
