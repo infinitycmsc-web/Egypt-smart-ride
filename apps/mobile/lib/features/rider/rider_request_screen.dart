@@ -151,7 +151,8 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
       _parcelError = null;
     });
     if (_isParcel && _deliveryCode.isEmpty) {
-      _deliveryCode = (1000 + DateTime.now().millisecondsSinceEpoch % 9000)
+      // ٦ أرقام بدل ٤: الكود بيتحقق منه على السيرفر، و٦ أرقام تصعّب التخمين.
+      _deliveryCode = (100000 + DateTime.now().millisecondsSinceEpoch % 900000)
           .toString();
     }
     final parcel = _isParcel
