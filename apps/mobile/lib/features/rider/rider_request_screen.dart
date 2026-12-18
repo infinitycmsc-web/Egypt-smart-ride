@@ -75,6 +75,28 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
   bool _loading = false;
   bool _submitting = false;
 
+  /// اختيار نقطة الانطلاق من الخريطة (لمس أو سحب الدبوس أو بحث).
+  Future<void> _pickPickup() async {
+    final selection = await Navigator.of(context).push<DestinationSelection>(
+      MaterialPageRoute<DestinationSelection>(
+        builder: (_) => DestinationPickerScreen(
+          pickup: _pickup,
+          forPickup: true,
+        ),
+      ),
+    );
+    if (selection == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _pickup = selection.destination;
+      // المسار القديم بقى غلط بعد ما النقطة اتغيرت.
+      _selection = null;
+      _quote = null;
+      _parcelError = null;
+    });
+  }
+
   Future<void> _pickDestination() async {
     final selection = await Navigator.of(context).push<DestinationSelection>(
       MaterialPageRoute<DestinationSelection>(
@@ -202,6 +224,7 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
                 center: pointOf(_pickup),
                 zoom: selection == null ? 15 : 13,
                 route: selection?.route,
+                onTap: (_) => _pickDestination(),
                 showUserLocation: true,
                 pins: [
                   MapPin(
@@ -253,6 +276,8 @@ class _RiderRequestScreenState extends State<RiderRequestScreen> {
                       : Icons.my_location),
                   title: Text(l10n.pickup),
                   subtitle: Text(_pickup.label),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: _pickPickup,
                 ),
                 const Divider(height: 1),
                 ListTile(
