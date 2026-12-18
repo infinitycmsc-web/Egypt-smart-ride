@@ -84,6 +84,8 @@ class FirestoreRideRepository implements RideRepository {
 
     final now = DateTime.now();
     final reference = _db.collection(FirebaseConfig.ridesCollection).doc();
+    final parcelKind = parcel?['kind'] as String?;
+    final parcelSize = parcel?['size'] as String?;
     final data = <String, dynamic>{
       'riderId': uid,
       'driverId': null,
@@ -95,8 +97,8 @@ class FirestoreRideRepository implements RideRepository {
       'fareEgp': quote.fareEgp,
       'minimumFareEgp': quote.minimumFareEgp,
       'service': service,
-      if (parcel != null) 'parcel': parcel,
-      if (deliveryCode != null) 'deliveryCode': deliveryCode,
+      if (parcelKind != null) 'parcelKind': parcelKind,
+      if (parcelSize != null) 'parcelSize': parcelSize,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
       'statusHistory': [
@@ -113,7 +115,27 @@ class FirestoreRideRepository implements RideRepository {
       ],
     };
 
-    await reference.set(data);
+    // مستند الرحلة اللي أي حد داخل يقدر يشوفه (وقت البحث) فيه بيانات التوصيل
+    // بس. اسم ورقم المستلم والملاحظات وكود التسليم في مستندين منفصلين تحت
+    // private: التفاصيل يقراها الراكب والسائق المسند، والكود يقراه الراكب وحده
+    // والسائق بيتحقق منه من غير ما يشوفه.
+    final batch = _db.batch();
+    batch.set(reference, data);
+    if (parcel != null) {
+      batch.set(reference.collection('private').doc('details'), {
+        'recipientName': parcel['recipientName'],
+        'recipientPhone': parcel['recipientPhone'],
+        'notes': parcel['notes'] ?? '',
+      });
+    }
+    if (deliveryCode != null) {
+      batch.set(reference.collection('private').doc('code'), {
+        'code': deliveryCode,
+        'verified': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
 
     return Ride(
       id: reference.id,
