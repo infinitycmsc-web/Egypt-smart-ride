@@ -69,13 +69,18 @@ class FirestoreRideRepository implements RideRepository {
     required Place pickup,
     required Place dropoff,
     required TripQuote quote,
+    String service = 'ride',
+    Map<String, dynamic>? parcel,
+    String? deliveryCode,
   }) async {
     final uid = _uid;
-    if (uid == null) return _fallback.requestRide(
-      pickup: pickup,
-      dropoff: dropoff,
-      quote: quote,
-    );
+    if (uid == null) {
+      return _fallback.requestRide(
+        pickup: pickup,
+        dropoff: dropoff,
+        quote: quote,
+      );
+    }
 
     final now = DateTime.now();
     final reference = _db.collection(FirebaseConfig.ridesCollection).doc();
@@ -89,6 +94,9 @@ class FirestoreRideRepository implements RideRepository {
       'durationMinutes': quote.durationMinutes,
       'fareEgp': quote.fareEgp,
       'minimumFareEgp': quote.minimumFareEgp,
+      'service': service,
+      if (parcel != null) 'parcel': parcel,
+      if (deliveryCode != null) 'deliveryCode': deliveryCode,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
       'statusHistory': [
