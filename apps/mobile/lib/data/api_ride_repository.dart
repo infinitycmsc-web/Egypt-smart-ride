@@ -70,8 +70,18 @@ class ApiRideRepository implements RideRepository {
     required Place pickup,
     required Place dropoff,
     required TripQuote quote,
+    String service = 'ride',
+    Map<String, dynamic>? parcel,
+    String? deliveryCode,
   }) =>
-      _fallback.requestRide(pickup: pickup, dropoff: dropoff, quote: quote);
+      _fallback.requestRide(
+        pickup: pickup,
+        dropoff: dropoff,
+        quote: quote,
+        service: service,
+        parcel: parcel,
+        deliveryCode: deliveryCode,
+      );
 
   @override
   Future<List<Ride>> history() => _fallback.history();
