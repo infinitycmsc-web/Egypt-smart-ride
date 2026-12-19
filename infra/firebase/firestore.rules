@@ -5,114 +5,164 @@ rules_version = '2';
 // والطلبات المفتوحة يراها السائقون المسجلون. حقول الإدارة (اعتماد السائق،
 // تقييمه) لا يعدلها صاحب الحساب.
 service cloud.firestore {
-  match /databases/{database}/documents {
+ match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null;
-    }
+ function signedIn() {
+ return request.auth != null;
+ }
 
-    function isSelf(uid) {
-      return signedIn() && request.auth.uid == uid;
-    }
+ function isSelf(uid) {
+ return signedIn() && request.auth.uid == uid;
+ }
 
-    // الأدمن يُقرأ من مستند المستخدم، والقواعد تمنع أي مستخدم من تغيير دوره بنفسه.
-    function isAdmin() {
-      return signedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
+ // الأدمن يُقرأ من مستند المستخدم، والقواعد تمنع أي مستخدم من تغيير دوره بنفسه.
+ function isAdmin() {
+ return signedIn() &&
+ get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+ }
 
-    function isRideParty(ride) {
-      return signedIn() && (
-        ride.riderId == request.auth.uid ||
-        ride.driverId == request.auth.uid
-      );
-    }
+ function isRideParty(ride) {
+ return signedIn() && (
+ ride.riderId == request.auth.uid ||
+ ride.driverId == request.auth.uid
+ );
+ }
 
-    match /users/{uid} {
-      allow read: if isSelf(uid) || isAdmin();
-      allow create: if isSelf(uid);
-      allow update: if isSelf(uid) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isAdmin']);
-      allow delete: if isAdmin();
-    }
+ // صاحب الطلب والسائق المسند، بنقرأهم من مستند الرحلة نفسه.
+ function rideRiderId(rideId) {
+ return get(/databases/$(database)/documents/rides/$(rideId)).data.riderId;
+ }
 
-    match /drivers/{uid} {
-      // بيانات السائق الظاهرة للراكب (الاسم، السيارة، اللوحة) يقرأها أي مستخدم داخل.
-      allow read: if signedIn();
-      allow create: if isSelf(uid) &&
-        request.resource.data.status == 'pending';
-      // السائق يعدّل بياناته بنفسه، ويقدر يعيد الإرسال (pending) بعد الرفض،
-      // لكنه ما يقدرش يكتب approved أو rejected لنفسه.
-      allow update: if isSelf(uid) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rating']) &&
-        (request.resource.data.status == resource.data.status ||
-         request.resource.data.status == 'pending');
-      // الاعتماد مسموح للأدمن فقط، وبشرط وجود صورتي الرخصة والعربية.
-      allow update: if isAdmin() && (
-        request.resource.data.status != 'approved' ||
-        (exists(/databases/$(database)/documents/drivers/$(uid)/private/license) &&
-         exists(/databases/$(database)/documents/drivers/$(uid)/private/car) &&
-         get(/databases/$(database)/documents/drivers/$(uid)/private/license)
-           .data.keys().hasAll(['photo']) &&
-         get(/databases/$(database)/documents/drivers/$(uid)/private/car)
-           .data.keys().hasAll(['photo']))
-      );
-      allow delete: if isAdmin();
+ function rideDriverId(rideId) {
+ return get(/databases/$(database)/documents/rides/$(rideId)).data.driverId;
+ }
 
-      // مستند السائق الخاص: رقم الرخصة والرقم القومي وصور المستندات (Base64).
-      // مافيش أي مستخدم تاني يقدر يقرأه، ومافيش صور بروابط عامة.
-      match /private/{docId} {
-        allow read: if isSelf(uid) || isAdmin();
-        allow write: if isSelf(uid);
-      }
-    }
+ match /users/{uid} {
+ allow read: if isSelf(uid) || isAdmin();
+ allow create: if isSelf(uid);
+ allow update: if isSelf(uid) &&
+ !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isAdmin']);
+ allow delete: if isAdmin();
+ }
 
+ match /drivers/{uid} {
+ // بيانات السائق الظاهرة للراكب (الاسم، السيارة، اللوحة) يقرأها أي مستخدم داخل.
+ allow read: if signedIn();
+ allow create: if isSelf(uid) &&
+ request.resource.data.status == 'pending';
+ // السائق يعدّل بياناته بنفسه، ويقدر يعيد الإرسال (pending) بعد الرفض،
+ // لكنه ما يقدرش يكتب approved أو rejected لنفسه.
+ allow update: if isSelf(uid) &&
+ !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rating']) &&
+ (request.resource.data.status == resource.data.status ||
+ request.resource.data.status == 'pending');
+ // الاعتماد مسموح للأدمن فقط، وبشرط وجود صورتي الرخصة والعربية.
+ allow update: if isAdmin() && (
+ request.resource.data.status != 'approved' ||
+ (exists(/databases/$(database)/documents/drivers/$(uid)/private/license) &&
+ exists(/databases/$(database)/documents/drivers/$(uid)/private/car) &&
+ get(/databases/$(database)/documents/drivers/$(uid)/private/license)
+ .data.keys().hasAll(['photo']) &&
+ get(/databases/$(database)/documents/drivers/$(uid)/private/car)
+ .data.keys().hasAll(['photo']))
+ );
+ allow delete: if isAdmin();
 
-    // عدّاد الاستخدام: مستند لكل يوم. أي مستخدم داخل يزوّد الفتحات والزوار
-    // بمقدار واحد فقط، والقراءة للأدمن وحده.
-    match /usage/{day} {
-      allow read: if isAdmin();
-      allow create: if signedIn() && request.resource.data.opens == 1;
-      allow update: if signedIn() &&
-        request.resource.data.opens <= resource.data.opens + 1;
-      allow delete: if isAdmin();
+ // مستند السائق الخاص: رقم الرخصة والرقم القومي وصور المستندات (Base64).
+ // مافيش أي مستخدم تاني يقدر يقرأه، ومافيش صور بروابط عامة.
+ match /private/{docId} {
+ allow read: if isSelf(uid) || isAdmin();
+ allow write: if isSelf(uid);
+ }
+ }
 
-      match /visitors/{visitorId} {
-        allow read: if isAdmin() || isSelf(visitorId);
-        allow create, update: if isSelf(visitorId);
-      }
-    }
+ // عدّاد الاستخدام: مستند لكل يوم. أي مستخدم داخل يزوّد الفتحات والزوار
+ // بمقدار واحد فقط، والقراءة للأدمن وحده.
+ match /usage/{day} {
+ allow read: if isAdmin();
+ allow create: if signedIn() && request.resource.data.opens == 1;
+ allow update: if signedIn() &&
+ request.resource.data.opens <= resource.data.opens + 1;
+ allow delete: if isAdmin();
 
-    // إجمالي المسجلين: يزيد مرة واحدة مع كل مستخدم جديد.
-    match /stats/{docId} {
-      allow read: if isAdmin();
-      allow create: if signedIn();
-      allow update: if signedIn() &&
-        request.resource.data.users <= resource.data.users + 1;
-    }
+ match /visitors/{visitorId} {
+ allow read: if isAdmin() || isSelf(visitorId);
+ allow create, update: if isSelf(visitorId);
+ }
+ }
 
-    match /rides/{rideId} {
-      allow read: if signedIn() && (
-        isRideParty(resource.data) ||
-        resource.data.status in ['searching', 'offered'] ||
-        isAdmin()
-      );
-      allow create: if signedIn() &&
-        request.resource.data.riderId == request.auth.uid &&
-        request.resource.data.status in ['requested', 'searching'];
-      // الطرفان يحركان حالة الرحلة، والقواعد تمنع غيرهم.
-      allow update: if signedIn() && (
-        isRideParty(resource.data) ||
-        resource.data.driverId == null ||
-        isAdmin()
-      );
-      allow delete: if isAdmin();
+ // إجمالي المسجلين: يزيد مرة واحدة مع كل مستخدم جديد.
+ match /stats/{docId} {
+ allow read: if isAdmin();
+ allow create: if signedIn();
+ allow update: if signedIn() &&
+ request.resource.data.users <= resource.data.users + 1;
+ }
 
-      match /offers/{offerId} {
-        allow read: if signedIn();
-        allow create: if signedIn() && offerId == request.auth.uid;
-        allow update, delete: if isAdmin() || offerId == request.auth.uid;
-      }
-    }
-  }
+ // تعريفة الأسعار: الإدارة تعدّلها، وكل مستخدم داخل يقرأها.
+ match /settings/{docId} {
+ allow read: if signedIn();
+ allow write: if isAdmin();
+ }
+
+ // مستند الرحلة العام: نقاط التوصيل والسعر والحالة وبس. أي بيانات عن
+ // المستلم أو كود التسليم مش هنا، مكانها private تحت.
+ match /rides/{rideId} {
+ allow read: if signedIn() && (
+ isRideParty(resource.data) ||
+ resource.data.status in ['searching', 'offered'] ||
+ isAdmin()
+ );
+ allow create: if signedIn() &&
+ request.resource.data.riderId == request.auth.uid &&
+ request.resource.data.status in ['requested', 'searching'] &&
+ !request.resource.data.keys().hasAny(['parcel', 'deliveryCode']);
+ // الطرفان يحركان حالة الرحلة، والقواعد تمنع غيرهم.
+ allow update: if signedIn() && (
+ isRideParty(resource.data) ||
+ resource.data.driverId == null ||
+ isAdmin()
+ ) && (
+ // رحلة طرد ما تتقفلش كـ completed قبل ما كود التسليم يتحقق منه السائق.
+ request.resource.data.status != 'completed' ||
+ resource.data.get('service', 'ride') != 'parcel' ||
+ (exists(/databases/$(database)/documents/rides/$(rideId)/private/code) &&
+ get(/databases/$(database)/documents/rides/$(rideId)/private/code).data.verified == true)
+ );
+ allow delete: if isAdmin();
+
+ match /offers/{offerId} {
+ allow read: if signedIn();
+ allow create: if signedIn() && offerId == request.auth.uid;
+ allow update, delete: if isAdmin() || offerId == request.auth.uid;
+ }
+
+ // بيانات الرحلة الخاصة.
+ // details: اسم المستلم ورقمه وملاحظاته. يقراها الراكب صاحب الطلب
+ //          والسائق المسند بس، مش أي حد داخل.
+ // code:    كود التسليم. يقراه الراكب صاحب الطلب وحده.
+ match /private/{docId} {
+ allow read: if signedIn() && (
+ (docId == 'code' && rideRiderId(rideId) == request.auth.uid) ||
+ (docId == 'details' &&
+ (rideRiderId(rideId) == request.auth.uid ||
+ rideDriverId(rideId) == request.auth.uid))
+ );
+ // الراكب بينشئ المستندين بعد إنشاء الرحلة.
+ allow create: if signedIn() &&
+ rideRiderId(rideId) == request.auth.uid &&
+ docId in ['code', 'details'];
+ // السائق يتحقق من الكود من غير ما يقراه: لازم يبعت نفس الكود المخزن،
+ // وأي كتابة تانية على الكود مرفوضة.
+ allow update: if signedIn() &&
+ docId == 'code' &&
+ rideDriverId(rideId) == request.auth.uid &&
+ request.resource.data.code == resource.data.code &&
+ request.resource.data.verified == true &&
+ request.resource.data.diff(resource.data)
+ .affectedKeys().hasOnly(['verified', 'verifiedAt', 'verifiedBy']);
+ allow delete: if isAdmin();
+ }
+ }
+ }
 }
