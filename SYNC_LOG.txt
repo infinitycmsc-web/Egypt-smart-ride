@@ -1,18 +1,21 @@
-archive=
-unzip:  cannot find or open , .zip or .ZIP.
-unzip exit=9
-cp: cannot stat '/tmp/unpacked/egypt-smart-ride/.': No such file or directory
-cp exit=1
+archive=ride_source_ai2.zip
+Archive:  ride_source_ai2.zip
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/ai/ai_types.dart  
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/ai/ai_client.dart  
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/ai/ai_chat_screen.dart  
+  inflating: /tmp/unpacked/egypt-smart-ride/apps/mobile/lib/core/ai/ride_ai.dart  
+unzip exit=0
+cp exit=0
 == after
 total 44
-drwxr-xr-x 8 runner runner 4096 Dec 24 22:47 .
-drwxr-xr-x 3 runner runner 4096 Dec 24 22:47 ..
-drwxr-xr-x 7 runner runner 4096 Dec 24 22:47 .git
-drwxr-xr-x 3 runner runner 4096 Dec 24 22:47 .github
--rw-r--r-- 1 runner runner  537 Dec 24 22:47 .gitignore
--rw-r--r-- 1 runner runner 3788 Dec 24 22:47 README.md
--rw-r--r-- 1 runner runner  744 Dec 24 22:47 SYNC_LOG.txt
-drwxr-xr-x 4 runner runner 4096 Dec 24 22:47 apps
-drwxr-xr-x 2 runner runner 4096 Dec 24 22:47 docs
-drwxr-xr-x 4 runner runner 4096 Dec 24 22:47 infra
-drwxr-xr-x 3 runner runner 4096 Dec 24 22:47 services
+drwxr-xr-x 8 runner runner 4096 Dec 24 22:50 .
+drwxr-xr-x 3 runner runner 4096 Dec 24 22:50 ..
+drwxr-xr-x 7 runner runner 4096 Dec 24 22:50 .git
+drwxr-xr-x 3 runner runner 4096 Dec 24 22:50 .github
+-rw-r--r-- 1 runner runner  537 Dec 24 22:50 .gitignore
+-rw-r--r-- 1 runner runner 3788 Dec 24 22:50 README.md
+-rw-r--r-- 1 runner runner  744 Dec 24 22:50 SYNC_LOG.txt
+drwxr-xr-x 4 runner runner 4096 Dec 24 22:50 apps
+drwxr-xr-x 2 runner runner 4096 Dec 24 22:50 docs
+drwxr-xr-x 4 runner runner 4096 Dec 24 22:50 infra
+drwxr-xr-x 3 runner runner 4096 Dec 24 22:50 services

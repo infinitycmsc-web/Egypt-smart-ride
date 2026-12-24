@@ -69,10 +69,7 @@ class AiConfig {
     this.contextBuilder,
     this.fontFamily = 'Cairo',
     this.apiKey = const String.fromEnvironment('AI_API_KEY'),
-    this.model = const String.fromEnvironment(
-      'AI_MODEL',
-      defaultValue: 'nvidia/nemotron-3-nano-30b-a3b',
-    ),
+    this.model = const String.fromEnvironment('AI_MODEL'),
     this.baseUrl = 'https://integrate.api.nvidia.com/v1',
     this.maxTokens = 900,
     this.temperature = 0.4,
@@ -99,4 +96,15 @@ class AiConfig {
   final String disclaimer;
 
   bool get isConfigured => apiKey.trim().isNotEmpty;
+
+  /// الموديل الافتراضي على NIM (متأكد من قائمة /v1/models).
+  /// بيتغيّر وقت البناء من غير كود: --dart-define=AI_MODEL=nvidia/...
+  static const String fallbackModel =
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
+
+  /// الموديل المستخدم فعلاً: اللي جاي من الـdefine، وإلا الافتراضي.
+  String get modelId {
+    final value = model.trim();
+    return value.isEmpty ? fallbackModel : value;
+  }
 }

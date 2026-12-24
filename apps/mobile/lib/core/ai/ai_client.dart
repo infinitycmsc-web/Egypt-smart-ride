@@ -45,7 +45,7 @@ class AiClient {
       'Accept': 'text/event-stream',
     });
     request.body = jsonEncode(<String, dynamic>{
-      'model': config.model,
+      'model': config.modelId,
       'messages': messages,
       'temperature': config.temperature,
       'max_tokens': config.maxTokens,
@@ -126,6 +126,9 @@ class AiClient {
   }
 
   String _statusMessage(int status) {
+    if (status == 400 || status == 404) {
+      return 'المساعد مش لاقي الموديل (${config.modelId}) — كود $status.';
+    }
     if (status == 401 || status == 403) {
       return 'مفتاح المساعد مرفوض. النسخة دي محتاجة مفتاح جديد.';
     }

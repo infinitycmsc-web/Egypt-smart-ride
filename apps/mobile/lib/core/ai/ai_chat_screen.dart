@@ -304,7 +304,16 @@ class _AiChatScreenState extends State<AiChatScreen> {
             else
               SelectableText(message.text, style: style),
             if (message.failed) ...<Widget>[
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
+              Text(
+                'الموديل: ${_config.modelId}',
+                style: TextStyle(
+                  fontFamily: _config.fontFamily,
+                  fontSize: 9,
+                  color: _palette.muted,
+                ),
+              ),
+              const SizedBox(height: 2),
               InkWell(
                 onTap: _retry,
                 child: Padding(
