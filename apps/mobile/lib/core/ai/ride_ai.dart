@@ -7,6 +7,7 @@ class RideAi {
 
   static AiConfig config() {
     return const AiConfig(
+      appId: 'ride',
       palette: AiPalette(
         background: AppColors.surfaceMuted,
         surface: AppColors.surface,

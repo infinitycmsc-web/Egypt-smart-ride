@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai_types.dart';
 
-/// عميل بسيط لواجهة NVIDIA NIM المتوافقة مع OpenAI.
-/// بيرجع الرد على هيئة أجزاء (SSE) عشان يتكتب في الشات وهو نازل.
+/// عميل المساعد: بيكلم البروكسي بتاعنا، والبروكسي هو اللي بيكلم NVIDIA.
+/// مفتاح الموديل عايش على السيرفر، فمفيش أي سر جوّه التطبيق.
 class AiClient {
   AiClient({required this.config, http.Client? httpClient})
       : _http = httpClient ?? http.Client();
@@ -17,6 +19,30 @@ class AiClient {
 
   void close() => _http.close();
 
+  /// معرّف ثابت للجهاز، بيتحفظ أول مرة وبعدها بيتقرا.
+  /// البروكسي بيحسب عليه حد الطلبات.
+  static Future<String> deviceId() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('ai_device_id');
+      if (saved != null && saved.length >= 8) return saved;
+      final fresh = 'dev-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
+          '-${Random().nextInt(1 << 30).toRadixString(36)}';
+      await prefs.setString('ai_device_id', fresh);
+      return fresh;
+    } catch (_) {
+      return 'dev-temp-${DateTime.now().millisecondsSinceEpoch}';
+    }
+  }
+
+  Uri _endpoint() {
+    final base = config.proxyUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (base.endsWith('/chat') || base.endsWith('/v1/chat')) {
+      return Uri.parse(base);
+    }
+    return Uri.parse('$base/chat');
+  }
+
   Stream<String> streamReply(List<AiMessage> history) async* {
     if (!config.isConfigured) {
       throw const AiException(
@@ -25,43 +51,37 @@ class AiClient {
       );
     }
 
+    final device = await deviceId();
     final context = await _loadContext();
-    final messages = <Map<String, String>>[
-      <String, String>{'role': 'system', 'content': _system(context)},
-      for (final message in history)
-        <String, String>{
-          'role': message.role == AiRole.user ? 'user' : 'assistant',
-          'content': message.text,
-        },
-    ];
 
-    final request = http.Request(
-      'POST',
-      Uri.parse('${config.baseUrl}/chat/completions'),
-    );
+    final request = http.Request('POST', _endpoint());
     request.headers.addAll(<String, String>{
-      'Authorization': 'Bearer ${config.apiKey}',
       'Content-Type': 'application/json',
       'Accept': 'text/event-stream',
     });
     request.body = jsonEncode(<String, dynamic>{
-      'model': config.modelId,
-      'messages': messages,
-      'temperature': config.temperature,
-      'max_tokens': config.maxTokens,
-      'stream': true,
+      'app': config.appId,
+      'deviceId': device,
+      'context': context,
+      'messages': <Map<String, String>>[
+        for (final message in history)
+          <String, String>{
+            'role': message.role == AiRole.user ? 'user' : 'assistant',
+            'content': message.text,
+          },
+      ],
     });
 
     http.StreamedResponse response;
     try {
-      response = await _http.send(request).timeout(const Duration(seconds: 25));
+      response = await _http.send(request).timeout(const Duration(seconds: 30));
     } on TimeoutException {
       throw const AiException(
         'المساعد مش بيرد دلوقتي. اتأكد من الإنترنت وجرّب تاني.',
         kind: AiFailure.network,
       );
     } catch (error) {
-      debugPrint('AI request failed: $error');
+      debugPrint('AI proxy request failed: $error');
       throw const AiException(
         'مش قادر أوصل للمساعد. اتأكد من الإنترنت وجرّب تاني.',
         kind: AiFailure.network,
@@ -76,7 +96,7 @@ class AiClient {
         detail = '';
       }
       debugPrint(
-        'AI status ${response.statusCode}: '
+        'AI proxy status ${response.statusCode}: '
         '${detail.length > 300 ? detail.substring(0, 300) : detail}',
       );
       throw AiException(
@@ -101,8 +121,7 @@ class AiClient {
     }
   }
 
-  /// بيقبل الشكلين: جزء SSE فيه delta، أو رد كامل فيه message (لو السيرفر
-  /// رجّع JSON عادي بدل stream).
+  /// بيقبل الشكلين: جزء SSE فيه delta، أو رد كامل فيه message.
   String? _extract(String payload) {
     try {
       final decoded = jsonDecode(payload);
@@ -126,17 +145,14 @@ class AiClient {
   }
 
   String _statusMessage(int status) {
-    if (status == 400 || status == 404) {
-      return 'المساعد مش لاقي الموديل (${config.modelId}) — كود $status.';
-    }
-    if (status == 401 || status == 403) {
-      return 'مفتاح المساعد مرفوض. النسخة دي محتاجة مفتاح جديد.';
-    }
-    if (status == 402) {
-      return 'رصيد المساعد خلص. النسخة دي محتاجة مفتاح تاني.';
-    }
     if (status == 429) {
-      return 'المساعد مشغول دلوقتي (الطلبات كتير). جرّب بعد شوية.';
+      return 'الطلبات كتير على المساعد دلوقتي. استنى شوية وجرّب تاني.';
+    }
+    if (status == 503) {
+      return 'المساعد مش متاح دلوقتي. جرّب تاني بعد شوية.';
+    }
+    if (status == 404) {
+      return 'عنوان المساعد غلط في النسخة دي من التطبيق.';
     }
     if (status >= 500) {
       return 'خدمة المساعد واقعة دلوقتي. جرّب تاني بعد شوية.';
@@ -154,14 +170,5 @@ class AiClient {
       debugPrint('AI context failed: $error');
       return '';
     }
-  }
-
-  String _system(String context) {
-    if (context.isEmpty) return config.systemPrompt;
-    return '${config.systemPrompt}\n\n'
-        '== معطيات حالية من التطبيق ==\n'
-        '$context\n'
-        '== نهاية المعطيات ==\n'
-        'استخدم المعطيات دي لو ليها علاقة بالسؤال، وما تخترعش حاجة مش موجودة فيها.';
   }
 }

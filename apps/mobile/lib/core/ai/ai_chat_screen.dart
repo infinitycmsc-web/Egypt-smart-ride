@@ -306,7 +306,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
             if (message.failed) ...<Widget>[
               const SizedBox(height: 4),
               Text(
-                'الموديل: ${_config.modelId}',
+                'البروكسي: ${_config.proxyHost}',
                 style: TextStyle(
                   fontFamily: _config.fontFamily,
                   fontSize: 9,

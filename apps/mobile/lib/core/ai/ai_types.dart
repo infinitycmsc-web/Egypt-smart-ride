@@ -68,9 +68,8 @@ class AiConfig {
     this.suggestions = const <String>[],
     this.contextBuilder,
     this.fontFamily = 'Cairo',
-    this.apiKey = const String.fromEnvironment('AI_API_KEY'),
-    this.model = const String.fromEnvironment('AI_MODEL'),
-    this.baseUrl = 'https://integrate.api.nvidia.com/v1',
+    this.appId = '',
+    this.proxyUrl = const String.fromEnvironment('AI_PROXY_URL'),
     this.maxTokens = 900,
     this.temperature = 0.4,
     this.disclaimer = 'المساعد ممكن يغلط. راجع التفاصيل قبل ما تأكد أي طلب.',
@@ -87,24 +86,24 @@ class AiConfig {
 
   final String fontFamily;
 
-  /// المفتاح بيتحط وقت البناء من سر المستودع، مش في الكود.
-  final String apiKey;
-  final String model;
-  final String baseUrl;
+  /// معرّف التطبيق عند البروكسي: zuno / ride / motaathir.
+  final String appId;
+
+  /// عنوان البروكسي. مفتاح NVIDIA عايش على السيرفر، ومش بيوصل للتطبيق أبدًا.
+  final String proxyUrl;
   final int maxTokens;
   final double temperature;
   final String disclaimer;
 
-  bool get isConfigured => apiKey.trim().isNotEmpty;
+  /// المساعد شغال بس لما البروكسي يتحدد وقت البناء.
+  bool get isConfigured =>
+      proxyUrl.trim().isNotEmpty && appId.trim().isNotEmpty;
 
-  /// الموديل الافتراضي على NIM (متأكد من قائمة /v1/models).
-  /// بيتغيّر وقت البناء من غير كود: --dart-define=AI_MODEL=nvidia/...
-  static const String fallbackModel =
-      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
-
-  /// الموديل المستخدم فعلاً: اللي جاي من الـdefine، وإلا الافتراضي.
-  String get modelId {
-    final value = model.trim();
-    return value.isEmpty ? fallbackModel : value;
+  /// عنوان البروكسي بشكل يصلح للعرض في رسالة الخطأ.
+  String get proxyHost {
+    final value = proxyUrl.trim();
+    if (value.isEmpty) return 'غير مضبوط';
+    final uri = Uri.tryParse(value);
+    return uri == null ? value : (uri.host.isEmpty ? value : uri.host);
   }
 }
